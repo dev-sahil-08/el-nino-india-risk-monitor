@@ -56,6 +56,17 @@ function forecastDate(date) {
   return Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'});
 }
 
+function forecastLocalDate(timeZone = 'Asia/Kolkata') {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year:'numeric',
+    month:'2-digit',
+    day:'2-digit',
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 function formatWindowDate(date) {
   const parsed = new Date(`${date}T12:00:00Z`);
   return Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'});
@@ -222,11 +233,11 @@ function renderWindowPatterns(result) {
   renderMonsoonIntelligence(result);
 }
 
-function renderMonsoonWindow(weather, error = '') {
+function renderMonsoonWindow(weather, error = '', currentDate = forecastLocalDate(weather?.timezone || 'Asia/Kolkata')) {
   const status = $('monsoon-window-status');
   const city = $('monsoon-window-city');
   const timeline = $('monsoon-window-timeline');
-  const result = analyzeMonsoonWindow(weather);
+  const result = analyzeMonsoonWindow(weather, currentDate);
   timeline.replaceChildren();
   timeline.style.setProperty('--mw-day-count', result.days.length || 1);
 
@@ -250,6 +261,7 @@ function renderMonsoonWindow(weather, error = '') {
     : result.status === 'partial'
       ? 'Partial forecast data · known values shown; pattern summaries are withheld.'
       : 'Forecast values unavailable · upcoming dates are shown as unknown.';
+  if (weather?.current?.stale) status.textContent += ' · Source current-condition timestamp is over a day old; forecast values may be stale.';
 
   for (const day of result.days) {
     const condition = windowCondition(day);
@@ -297,9 +309,11 @@ function renderMonsoonWindow(weather, error = '') {
   timeline.dataset.analysisStatus = result.status;
 }
 
-function renderForecast(days, city, currentDate, error = '') {
+function renderForecast(days, city, currentDate, error = '', stale = false) {
   const list = $('forecast-days');
   const status = $('forecast-status');
+  const chartStatus = $('forecast-chart-status');
+  const staleNotice = stale ? ' · Source current-condition timestamp is over a day old; forecast values may be stale.' : '';
   renderDailyForecastCharts({
     rainfall:$('forecast-rain-chart'),
     temperature:$('forecast-temperature-chart'),
@@ -308,12 +322,14 @@ function renderForecast(days, city, currentDate, error = '') {
   list.replaceChildren();
   const upcoming = Array.isArray(days) ? days.filter(day => !currentDate || day.date >= currentDate) : [];
   if (!upcoming.length) {
-    status.textContent = 'Upcoming daily forecasts are not available for this location right now.';
+    status.textContent = `Upcoming daily forecasts are not available for this location right now.${staleNotice}`;
+    if (stale) chartStatus.textContent += staleNotice;
     return;
   }
   const rainValues = upcoming.map(day => day.rainMm).filter(Number.isFinite);
   const maxRain = Math.max(1, ...rainValues);
-  status.textContent = `Forecast for ${city} · ${upcoming.length} upcoming day${upcoming.length === 1 ? '' : 's'}`;
+  status.textContent = `Forecast for ${city} · ${upcoming.length} upcoming day${upcoming.length === 1 ? '' : 's'}${staleNotice}`;
+  if (stale) chartStatus.textContent += staleNotice;
   for (const day of upcoming) {
     const item = document.createElement('article');
     item.className = 'forecast-day';
@@ -345,12 +361,11 @@ function renderForecast(days, city, currentDate, error = '') {
   }
 }
 
-function renderAdvice(weather, error) {
+function renderAdvice(weather, error, currentDate = forecastLocalDate(weather?.timezone || 'Asia/Kolkata')) {
   const farmer = $('farmer-insights');
   const life = $('life-insights');
   farmer.replaceChildren();
   life.replaceChildren();
-  const currentDate = weather?.current?.time?.slice(0, 10);
   const days = Array.isArray(weather?.days)
     ? weather.days.filter(day => !currentDate || day.date >= currentDate)
     : [];
@@ -359,6 +374,12 @@ function renderAdvice(weather, error) {
     line(farmer, message);
     line(life, message);
     return;
+  }
+
+  if (weather.current?.stale) {
+    const notice = 'The source current-condition timestamp is over a day old; these forecast summaries may be out of date.';
+    line(farmer, notice, 'forecast-stale');
+    line(life, notice, 'forecast-stale');
   }
 
   const rainData = days.filter(day => Number.isFinite(day.rainMm));
@@ -454,7 +475,10 @@ export function connect() {
       dayButton.classList.toggle('is-selected', selected);
       dayButton.setAttribute('aria-pressed', String(selected));
     });
-    renderWindowDayDetail(analyzeMonsoonWindow(latestWindowWeather), button.dataset.windowDay);
+    renderWindowDayDetail(analyzeMonsoonWindow(
+      latestWindowWeather,
+      forecastLocalDate(latestWindowWeather.timezone || 'Asia/Kolkata'),
+    ), button.dataset.windowDay);
   });
 
   async function show(request, targets, render) {
@@ -525,7 +549,7 @@ export function connect() {
         }
         latestWindowWeather = weather;
         status.textContent = weather.current.stale
-          ? 'Forecast available · current conditions are more than a day old'
+          ? 'Weather data loaded · current-condition timestamp is over a day old; forecast values may be stale'
           : 'Latest local forecast loaded';
         $('hero-temp').textContent = Number.isFinite(weather.current.tempC) ? weather.current.tempC.toFixed(1) : 'Unavailable';
         $('hero-temp-unit').textContent = Number.isFinite(weather.current.tempC) ? '°C' : '';
@@ -542,12 +566,14 @@ export function connect() {
           ? `${weather.current.precipMm} mm`
           : 'Unavailable';
         $('asof').textContent = `Open-Meteo estimate · ${weather.current.time.replace('T', ' ')} IST${weather.current.stale ? ' · update may be old' : ''}`;
-        renderForecast(weather.days, weather.city, weather.current.time.slice(0, 10));
-        renderAdvice(weather);
-        renderMonsoonWindow(weather);
+        const currentDate = forecastLocalDate(weather.timezone || 'Asia/Kolkata');
+        renderForecast(weather.days, weather.city, currentDate, '', weather.current.stale);
+        renderAdvice(weather, '', currentDate);
+        renderMonsoonWindow(weather, '', currentDate);
         const firstRisk = data.risk;
-        const currentDate = weather.current.time.slice(0, 10);
-        $('risk-summary').textContent = firstRisk?.date && firstRisk.date >= currentDate
+        $('risk-summary').textContent = weather.current.stale
+          ? 'First-day screening unavailable because current-condition data are more than a day old.'
+          : firstRisk?.date && firstRisk.date >= currentDate
           ? `First-day project screen: heat ${firstRisk.heat.toLowerCase()} · rainfall ${firstRisk.rain.toLowerCase()}. These screening heuristics are not official warnings or flood-risk predictions.`
           : 'First-day screening is unavailable because the first daily input is not an upcoming forecast day.';
       }),

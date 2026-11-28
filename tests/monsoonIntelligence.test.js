@@ -89,6 +89,14 @@ test('partial, unavailable or insufficient forecast data yields only a limited-d
   }
 });
 
+test('unavailable forecast data is not described as partial missing values',()=>{
+  const result=interpretMonsoonWindow(analyzeMonsoonWindow(null));
+  assert.equal(result.status,'limited');
+  assert.equal(result.insights[0].title,'Forecast unavailable');
+  assert.match(result.insights[0].description,/No forecast data is available/);
+  assert.deepEqual(result.insights[0].evidence,[]);
+});
+
 test('null rainfall or temperature cannot be used to claim a rain or heat pattern',()=>{
   const missingRain=analysisFor([
     {date:'2026-07-01',rainMm:null,maxC:39},

@@ -18,7 +18,7 @@ const LABEL_OFFSETS = {
 };
 const TEMP_STOPS = [
   {value:15, color:[99,151,166]},
-  {value:25, color:[119,148,111]},
+  {value:25, color:[185,166,124]},
   {value:35, color:[190,134,91]},
 ];
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -62,12 +62,19 @@ function temperatureLabel(current) {
 }
 
 function rainfallLabel(current) {
-  if (!Number.isFinite(current?.precipMm)) return 'Recent rain unavailable';
+  if (!Number.isFinite(current?.precipMm)) return 'Recent precipitation unavailable';
   const intervalMinutes = Number.isFinite(current.intervalSeconds) && current.intervalSeconds > 0
     ? Math.round(current.intervalSeconds / 60)
     : null;
-  const period = intervalMinutes ? `Last ${intervalMinutes} min` : 'Recent interval';
-  return `${period} · ${current.precipMm} mm`;
+  const period = intervalMinutes ? `last ${intervalMinutes} min` : 'interval unavailable';
+  return `Recent precipitation · ${period} · ${current.precipMm} mm`;
+}
+
+export function currentWeatherStatus(current) {
+  const precipitation = rainfallLabel(current);
+  return current?.stale
+    ? `Stale current reading (over 24 hours old) · ${precipitation}`
+    : precipitation;
 }
 
 function temperatureColor(value) {
@@ -84,17 +91,18 @@ function temperatureColor(value) {
 function mapCityStatus(row, loading) {
   if (loading) return 'Loading current conditions…';
   if (!row.weather) return `Unavailable · ${row.error}`;
-  return rainfallLabel(row.weather.current);
+  return currentWeatherStatus(row.weather.current);
 }
 
 function createCityButton(row, selectedCity, loading) {
   const current = row.weather?.current;
+  const readingStatus = mapCityStatus(row, loading).replace(/[.!?]+$/, '');
   const button = document.createElement('button');
   button.type = 'button';
   button.className = `weather-map-city${row.city === selectedCity ? ' is-selected' : ''}`;
   button.dataset.mapCity = row.city;
   button.setAttribute('aria-pressed', String(row.city === selectedCity));
-  button.setAttribute('aria-label', `${row.city}: ${Number.isFinite(current?.tempC) ? `${current.tempC} degrees Celsius` : 'temperature unavailable'}; ${loading ? 'weather is loading' : rainfallLabel(current)}. Select city.`);
+  button.setAttribute('aria-label', `${row.city}: ${Number.isFinite(current?.tempC) ? `${current.tempC} degrees Celsius` : 'temperature unavailable'}; ${readingStatus}. Select city.`);
 
   const heading = document.createElement('span');
   heading.className = 'weather-map-city-heading';
@@ -122,9 +130,9 @@ function createCityMarker(row, selectedCity, loading) {
     tabindex:'0',
     'data-map-city':city,
     'aria-pressed':String(city === selectedCity),
-    'aria-label':`${city}: ${Number.isFinite(current?.tempC) ? `${current.tempC} °C` : 'temperature unavailable'}; ${loading ? 'weather loading' : rainfallLabel(current)}. Select city.`,
+    'aria-label':`${city}: ${Number.isFinite(current?.tempC) ? `${current.tempC} °C` : 'temperature unavailable'}; ${loading ? 'weather loading' : currentWeatherStatus(current)}. Select city.`,
   });
-  marker.append(svgNode('title', {}, `${city} · ${Number.isFinite(current?.tempC) ? `${current.tempC.toFixed(1)} °C` : 'Temperature unavailable'} · ${loading ? 'Weather loading' : rainfallLabel(current)}`));
+  marker.append(svgNode('title', {}, `${city} · ${Number.isFinite(current?.tempC) ? `${current.tempC.toFixed(1)} °C` : 'Temperature unavailable'} · ${loading ? 'Weather loading' : currentWeatherStatus(current)}`));
   marker.append(svgNode('circle', {
     cx:point.x,
     cy:point.y,
@@ -133,7 +141,7 @@ function createCityMarker(row, selectedCity, loading) {
     class:'weather-map-marker-dot',
   }));
   const [offsetX, offsetY] = LABEL_OFFSETS[city] || [10,-20];
-  const label = loading ? '…' : temperatureLabel(current);
+  const label = loading ? '…' : `${temperatureLabel(current)}${current?.stale ? '*' : ''}`;
   const labelX = point.x + offsetX;
   const labelY = point.y + offsetY;
   marker.append(
@@ -153,13 +161,18 @@ export function renderIndiaWeatherMap(elements, rows, selectedCity, loading = fa
   elements.cityList.replaceChildren(...entries.map(row => createCityButton(row, selectedCity, loading)));
 
   const availableCount = entries.filter(row => row.weather).length;
+  const staleCount = entries.filter(row => row.weather?.current?.stale).length;
   if (loading) {
     elements.status.textContent = `Loading current weather for ${cityNames.length} supported cities…`;
   } else if (!availableCount) {
     elements.status.textContent = 'Weather is unavailable for all supported cities. Use Refresh to try again.';
-  } else if (availableCount < cityNames.length) {
-    elements.status.textContent = `Weather available for ${availableCount} of ${cityNames.length} cities. Unavailable readings are marked; use Refresh to try again.`;
   } else {
-    elements.status.textContent = `Current modelled weather · ${availableCount} supported city points · selected: ${selectedCity}.`;
+    const availability = availableCount < cityNames.length
+      ? `Weather available for ${availableCount} of ${cityNames.length} cities. Unavailable readings are marked; use Refresh to try again.`
+      : `Current modelled weather · ${availableCount} supported city points`;
+    const stale = staleCount
+      ? ` · ${staleCount} current reading${staleCount === 1 ? '' : 's'} over 24 hours old marked stale`
+      : '';
+    elements.status.textContent = `${availability}${stale} · selected: ${selectedCity}.`;
   }
 }

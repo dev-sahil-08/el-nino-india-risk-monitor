@@ -1,6 +1,20 @@
 const INSIGHT_METHOD = 'Plain-language interpretation of the supplied Monsoon Window forecast analysis; not a seasonal monsoon outlook or official warning.';
 
 export function interpretMonsoonWindow(analysis) {
+  if (analysis?.status === 'unavailable') {
+    return {
+      status: 'limited',
+      summary: 'The selected city forecast is unavailable, so no weather pattern can be described.',
+      insights: [{
+        type: 'limited-data',
+        title: 'Forecast unavailable',
+        description: 'No forecast data is available for this city right now; no pattern summary is generated.',
+        evidence: [],
+      }],
+      methodology: INSIGHT_METHOD,
+    };
+  }
+
   if (!hasCompleteAnalysis(analysis)) {
     return {
       status: 'limited',

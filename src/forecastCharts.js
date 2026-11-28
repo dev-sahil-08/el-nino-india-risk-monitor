@@ -171,7 +171,7 @@ function renderTemperatureChart(container, days, city) {
   const yForValue = value => PLOT.bottom - (value - minimum) / (maximum - minimum) * (PLOT.bottom - PLOT.top);
   const svg = chartShell(container, `Daily maximum temperature forecast for ${city}, in degrees Celsius`);
   svg.append(svgNode('title', {}, `Daily maximum temperature forecast · ${city}`));
-  svg.append(svgNode('desc', {}, 'A green line shows the daily maximum temperature in degrees Celsius. The line breaks where forecast values are unavailable.'));
+  svg.append(svgNode('desc', {}, 'An amber line shows the daily maximum temperature in degrees Celsius. The line breaks where forecast values are unavailable.'));
   addGrid(svg, ticks, yForValue, '°');
 
   let pathData = '';

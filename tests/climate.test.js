@@ -338,6 +338,32 @@ test('risk returns insufficient data for stale weather inputs',()=>{
   assert.equal(result.stale,true);
 });
 
+test('risk detects staleness from the current weather object',()=>{
+  const result=risk({current:{stale:true},days:[{maxC:40,rainMm:65}]});
+  assert.equal(result.heat,'Insufficient data');
+  assert.equal(result.rain,'Insufficient data');
+  assert.equal(result.stale,true);
+});
+
+test('dashboard does not rate stale city forecasts',async t=>{
+  clearFeedCache();
+  const stale=new Date(Date.now()-86400000*2).toISOString().slice(0,16);
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url==='/feeds/oni')return new Response('SEAS YR TOTAL ANOM\nDJF 2000 26.1 -0.55');
+    if(url.includes('api.open-meteo.com/v1/forecast'))return Response.json({
+      current_units:{temperature_2m:'°C',relative_humidity_2m:'%',wind_speed_10m:'km/h',precipitation:'mm'},
+      daily_units:{temperature_2m_max:'°C',precipitation_sum:'mm'},
+      current:{time:stale,temperature_2m:28.5,relative_humidity_2m:60,wind_speed_10m:10.2,precipitation:0,interval:900},
+      daily:{time:[new Date().toISOString().slice(0,10)],temperature_2m_max:[40],precipitation_sum:[65]}
+    });
+    return new Response(null,{status:404});
+  });
+  const result=await dashboard('Nagpur');
+  assert.equal(result.weather.current.stale,true);
+  assert.equal(result.risk.heat,'Insufficient data');
+  assert.equal(result.risk.rain,'Insufficient data');
+});
+
 test('risk returns normal ratings for fresh inputs',()=>{
   const result=risk({days:[{maxC:42,rainMm:70}]},false);
   assert.equal(result.heat,'High');

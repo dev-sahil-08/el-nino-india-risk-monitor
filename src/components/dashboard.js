@@ -78,7 +78,7 @@ export function renderDashboard() {
       <section id="india-weather-map" class="content-section weather-map-section" aria-labelledby="india-weather-map-title">
         <div class="section-heading">
           <div><p class="eyebrow eyebrow-dark">LIVE CITY CONDITIONS</p><h2 id="india-weather-map-title">Weather across India</h2></div>
-          <p>Compare current modelled temperatures and recent rainfall for supported city points.</p>
+          <p>Current modelled temperatures and recent precipitation for city points, not the daily forecast.</p>
         </div>
         <div class="weather-map-shell">
           <div class="weather-map-visual">
@@ -87,7 +87,7 @@ export function renderDashboard() {
               <span>Cooler · 15 °C</span><span class="weather-map-legend-ramp" aria-hidden="true"></span><span>Warmer · 35 °C+</span>
               <span class="weather-map-unknown-key"><i aria-hidden="true"></i> Unavailable</span>
             </div>
-            <p class="weather-map-help">Marker labels show temperature in °C. Hover or focus a marker for its recent rainfall; select it to update the dashboard.</p>
+            <p class="weather-map-help">Marker labels show temperature in °C; * marks readings over 24 hours old. Hover or focus for recent precipitation and its interval; select a city to update the dashboard.</p>
             <svg id="india-weather-map-svg" class="india-weather-map-svg" viewBox="0 0 420 420" role="group" aria-label="Interactive India city weather map">
               <path class="india-weather-map-outline" d="${INDIA_OUTLINE_PATH}" fill-rule="evenodd" aria-hidden="true"></path>
               <g id="india-weather-map-markers"></g>
@@ -96,11 +96,11 @@ export function renderDashboard() {
           </div>
           <aside class="weather-map-cities" aria-label="Supported city weather">
             <h3>City conditions</h3>
-            <p class="weather-map-city-help">Current temperature and precipitation in the provider’s recent interval.</p>
+            <p class="weather-map-city-help">Open-Meteo’s modelled current precipitation is shown for its reported interval below—not as the daily forecast total.</p>
             <div id="weather-map-city-list" class="weather-map-city-list" role="group" aria-label="Select a city to view its dashboard"></div>
           </aside>
         </div>
-        <p class="weather-map-method">Open-Meteo model estimates for individual city points only—not state averages, state-level risk, or official warnings.</p>
+        <p class="weather-map-method">Open-Meteo current-condition estimates for individual city points—not station observations, daily forecast totals, state averages, or official warnings.</p>
       </section>
 
       <section id="monsoon-window" class="content-section monsoon-window-section" aria-labelledby="monsoon-window-title">
