@@ -233,3 +233,83 @@ test('Open-Meteo failure does not block ONI',async t=>{
   assert.equal(d.risk,null);
   assert.match(d.errors.weather,/unavailable|timeout/);
 });
+
+test('enso sorts history and flags stale observations',async t=>{
+  clearFeedCache();
+  const oldYear=new Date().getFullYear()-3;
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url==='/feeds/oni')return new Response(`SEAS YR TOTAL ANOM\nDJF ${oldYear} 26.1 -0.55`);
+    return new Response(null,{status:404});
+  });
+  const oni=await enso();
+  assert.equal(oni.stale,true);
+  assert.equal(oni.latest.year,oldYear);
+});
+
+test('enso rejects unsorted data by ordering chronologically',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url==='/feeds/oni')return new Response('SEAS YR TOTAL ANOM\nJJA 2005 27.0 0.50\nDJF 2000 26.1 -0.55\nMAM 2001 27.0 0.10');
+    return new Response(null,{status:404});
+  });
+  const oni=await enso();
+  assert.equal(oni.latest.year,2005);
+  assert.equal(oni.latest.season,'JJA');
+  assert.equal(oni.history[0].year,2000);
+  assert.equal(oni.history[1].year,2001);
+  assert.equal(oni.history[2].year,2005);
+});
+
+test('advisory rejects unparseable issued date',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url==='/feeds/advisory')return new Response('<html><p>Not a real date ENSO Alert System Status: Neutral Synopsis: normal.</p></html>');
+    return new Response(null,{status:404});
+  });
+  await assert.rejects(advisory());
+});
+
+test('weather rejects future timestamp',async t=>{
+  clearFeedCache();
+  const future=new Date(Date.now()+86400000*2).toISOString().slice(0,16);
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('api.open-meteo.com/v1/forecast'))return Response.json({
+      current_units:{temperature_2m:'°C',relative_humidity_2m:'%',wind_speed_10m:'km/h',precipitation:'mm'},
+      daily_units:{temperature_2m_max:'°C',precipitation_sum:'mm'},
+      current:{time:future,temperature_2m:28.5,relative_humidity_2m:60,wind_speed_10m:10.2,precipitation:0,interval:900},
+      daily:{time:['2026-11-28','2026-11-29','2026-11-30'],temperature_2m_max:[30,29,28],precipitation_sum:[0,5,10]}
+    });
+    return new Response(null,{status:404});
+  });
+  await assert.rejects(weather('Nagpur'));
+});
+
+test('weather flags stale current conditions',async t=>{
+  clearFeedCache();
+  const stale=new Date(Date.now()-86400000*2).toISOString().slice(0,16);
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('api.open-meteo.com/v1/forecast'))return Response.json({
+      current_units:{temperature_2m:'°C',relative_humidity_2m:'%',wind_speed_10m:'km/h',precipitation:'mm'},
+      daily_units:{temperature_2m_max:'°C',precipitation_sum:'mm'},
+      current:{time:stale,temperature_2m:28.5,relative_humidity_2m:60,wind_speed_10m:10.2,precipitation:0,interval:900},
+      daily:{time:['2026-11-28','2026-11-29','2026-11-30'],temperature_2m_max:[30,29,28],precipitation_sum:[0,5,10]}
+    });
+    return new Response(null,{status:404});
+  });
+  const w=await weather('Nagpur');
+  assert.equal(w.current.stale,true);
+});
+
+test('risk returns insufficient data for stale weather inputs',()=>{
+  const result=risk({days:[{maxC:38,rainMm:10}]},true);
+  assert.equal(result.heat,'Insufficient data');
+  assert.equal(result.rain,'Insufficient data');
+  assert.equal(result.stale,true);
+});
+
+test('risk returns normal ratings for fresh inputs',()=>{
+  const result=risk({days:[{maxC:42,rainMm:70}]},false);
+  assert.equal(result.heat,'High');
+  assert.equal(result.rain,'High');
+  assert.equal(result.stale,false);
+});

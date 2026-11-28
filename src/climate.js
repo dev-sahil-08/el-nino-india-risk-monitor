@@ -23,9 +23,13 @@ export function clearFeedCache(){cache.clear();}
 
 const seasons='DJF JFM FMA MAM AMJ MJJ JJA JAS ASO SON OND NDJ'.split(' ');
 export function enso(){return load(ONI,21600000,text=>{
-  const history=text.trim().split(/\r?\n/).map(line=>line.trim().split(/\s+/)).filter(([s,y,t,a])=>seasons.includes(s)&&/^\d{4}$/.test(y)&&Math.abs(Number(a))<10).map(([season,y,t,a])=>({season,year:Number(y),anomalyC:Number(a)}));
-  if(!history.length)throw Error();const latest=history.at(-1);
-  return {latest,history,band:latest.anomalyC>=0.5?'Warm range':latest.anomalyC<=-0.5?'Cool range':'Neutral range',explanation:'ONI is a three-month average sea-surface temperature anomaly in the tropical Pacific. A seasonal index band is not an official ENSO phase declaration.'};
+  const history=text.trim().split(/\r?\n/).map(line=>line.trim().split(/\s+/)).filter(([s,y,t,a])=>seasons.includes(s)&&/^\d{4}$/.test(y)&&Math.abs(Number(a))<10).map(([season,y,t,a])=>({season,year:Number(y),anomalyC:Number(a),seasonIndex:seasons.indexOf(season)}));
+  if(!history.length)throw Error();
+  history.sort((a,b)=>a.year-b.year||a.seasonIndex-b.seasonIndex);
+  const latest=history.at(-1);
+  const monthsOld=(new Date().getFullYear()-latest.year)*12+(new Date().getMonth()-seasons.indexOf(latest.season));
+  const stale=monthsOld>12;
+  return {latest,history,stale,band:latest.anomalyC>=0.5?'Warm range':latest.anomalyC<=-0.5?'Cool range':'Neutral range',explanation:'ONI is a three-month average sea-surface temperature anomaly in the tropical Pacific. A seasonal index band is not an official ENSO phase declaration.'};
 });}
 const num=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max?x:null;
 export function weather(city){
@@ -34,22 +38,23 @@ export function weather(city){
   return load('https://api.open-meteo.com/v1/forecast?'+q,600000,text=>{
     const {current:c,daily:d,current_units:cu,daily_units:du}=JSON.parse(text);
     if(!c||!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(c.time)||Number.isNaN(Date.parse(c.time)))throw Error();
+    if(Date.parse(c.time)>Date.now()+86400000)throw Error();
     if(!Array.isArray(d?.time)||!d.time.length)throw Error();
     if(!Array.isArray(d.temperature_2m_max)||!Array.isArray(d.precipitation_sum))throw Error();
     if(d.temperature_2m_max.length<d.time.length||d.precipitation_sum.length<d.time.length)throw Error();
     if((cu?.temperature_2m&&cu.temperature_2m!=='°C')||(du?.precipitation_sum&&du.precipitation_sum!=='mm'))throw Error();
     const days=d.time.map((date,i)=>{if(!/^\d{4}-\d\d-\d\d$/.test(date))throw Error();return {date,maxC:num(d.temperature_2m_max[i],-80,65),rainMm:num(d.precipitation_sum[i],0,3000)};});
-    return {city,latitude,longitude,timezone:'Asia/Kolkata',type:'Modelled current conditions and daily forecast',current:{time:c.time,tempC:num(c.temperature_2m,-80,65),humidityPct:num(c.relative_humidity_2m,0,100),windKmh:num(c.wind_speed_10m,0,500),precipMm:num(c.precipitation,0,1000),intervalSeconds:Number.isFinite(c.interval)?c.interval:null},days};
+    return {city,latitude,longitude,timezone:'Asia/Kolkata',type:'Modelled current conditions and daily forecast',current:{time:c.time,tempC:num(c.temperature_2m,-80,65),humidityPct:num(c.relative_humidity_2m,0,100),windKmh:num(c.wind_speed_10m,0,500),precipMm:num(c.precipitation,0,1000),intervalSeconds:Number.isFinite(c.interval)?c.interval:null,stale:Date.now()-Date.parse(c.time)>86400000},days};
   });
 }
 export const methodology='City forecast for the first local calendar day. Heat: moderate from 35 °C, high from 40 °C (daily maximum). Rain: moderate from 25 mm, high from 65 mm (daily total). Lower values are low; missing inputs are not rated. These screening thresholds are not official warnings or estimates of flooding, drought or personal heat stress.';
-export function risk(w){const d=w.days[0];const level=(v,m,h)=>!Number.isFinite(v)?'Not rated':v>=h?'High':v>=m?'Moderate':'Low';return {city:w.city,...d,heat:level(d.maxC,35,40),rain:level(d.rainMm,25,65),methodology,source:w.source,retrievedAt:w.retrievedAt};}
-export async function dashboard(city){const [a,b]=await Promise.allSettled([enso(),weather(city)]);const w=b.value;return {city,cities:Object.keys(cities),enso:a.value?{...a.value,history:undefined}:null,weather:w??null,risk:w?risk(w):null,errors:{enso:a.reason?.message,weather:b.reason?.message}};}
+export function risk(w,stale=false){const d=w.days[0];const level=(v,m,h)=>!Number.isFinite(v)?'Not rated':v>=h?'High':v>=m?'Moderate':'Low';return {city:w.city,...d,heat:stale?'Insufficient data':level(d.maxC,35,40),rain:stale?'Insufficient data':level(d.rainMm,25,65),methodology,source:w.source,retrievedAt:w.retrievedAt,stale};}
+export async function dashboard(city){const [a,b]=await Promise.allSettled([enso(),weather(city)]);const w=b.value;return {city,cities:Object.keys(cities),enso:a.value?{...a.value,history:undefined,stale:a.value?.stale}:null,weather:w??null,risk:w?risk(w,w?.stale):null,errors:{enso:a.reason?.message,weather:b.reason?.message}};}
 
 // Keep the official alert distinct from our numeric ONI band; fail closed on format changes.
 export function advisory(){return load(ALERT,21600000,html=>{
  const plain=html.replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&ntilde;/g,'ñ').replace(/\s+/g,' ');
- const m=plain.match(/(\d{1,2} [A-Za-z]+ \d{4}) ENSO Alert System Status:\s*(.{1,120}?)\s*Synopsis:/i);if(!m)throw Error();return {issued:m[1],status:m[2]};
+ const m=plain.match(/(\d{1,2} [A-Za-z]+ \d{4}) ENSO Alert System Status:\s*(.{1,120}?)\s*Synopsis:/i);if(!m)throw Error();const issuedDate=new Date(m[1]);if(Number.isNaN(issuedDate.getTime()))throw Error();return {issued:m[1],status:m[2]};
 });}
 
 
