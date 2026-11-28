@@ -34,7 +34,7 @@ export function enso(){return load(ONI,21600000,text=>{
 const num=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max?x:null;
 export function weather(city){
   if(!Object.hasOwn(cities,city))throw new ApiError('Unsupported city.',400);
-  const [latitude,longitude]=cities[city];const q=new URLSearchParams({latitude,longitude,current:'temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation',daily:'temperature_2m_max,precipitation_sum',forecast_days:3,timezone:'Asia/Kolkata'});
+  const [latitude,longitude]=cities[city];const q=new URLSearchParams({latitude,longitude,current:'temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation',daily:'temperature_2m_max,precipitation_sum',forecast_days:7,timezone:'Asia/Kolkata'});
   return load('https://api.open-meteo.com/v1/forecast?'+q,600000,text=>{
     const {current:c,daily:d,current_units:cu,daily_units:du}=JSON.parse(text);
     if(!c||!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(c.time)||Number.isNaN(Date.parse(c.time)))throw Error();

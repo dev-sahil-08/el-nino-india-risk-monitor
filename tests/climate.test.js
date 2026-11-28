@@ -152,6 +152,34 @@ test('weather rejects mismatched Open-Meteo units',async t=>{
 test('weather returns valid forecast with current and daily data',async t=>{
   clearFeedCache();
   t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('api.open-meteo.com/v1/forecast')) {
+      assert.equal(new URL(url).searchParams.get('forecast_days'),'7');
+      return Response.json({
+      current_units:{temperature_2m:'°C',relative_humidity_2m:'%',wind_speed_10m:'km/h',precipitation:'mm'},
+      daily_units:{temperature_2m_max:'°C',precipitation_sum:'mm'},
+      current:{time:'2026-11-28T14:00',temperature_2m:28.5,relative_humidity_2m:60,wind_speed_10m:10.2,precipitation:0,interval:900},
+      daily:{time:['2026-11-28','2026-11-29','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04'],temperature_2m_max:[30,29,28,31,32,33,34],precipitation_sum:[0,5,10,0,1,2,3]}
+    });}
+    return new Response(null,{status:404});
+  });
+  const w=await weather('Nagpur');
+  assert.equal(w.city,'Nagpur');
+  assert.equal(w.current.tempC,28.5);
+  assert.equal(w.current.precipMm,0);
+  assert.equal(Number.isFinite(w.current.intervalSeconds),true);
+  assert.equal(w.days.length,7);
+  assert.deepEqual(w.days.map(day=>day.date),['2026-11-28','2026-11-29','2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04']);
+  assert.equal(w.days[0].date,'2026-11-28');
+  assert.equal(w.days[0].maxC,30);
+  assert.equal(w.days[0].rainMm,0);
+  assert.equal(w.days[6].maxC,34);
+  assert.equal(w.days[6].rainMm,3);
+  assert.equal(w.type,'Modelled current conditions and daily forecast');
+});
+
+test('weather accepts fewer than seven provider days without inventing entries',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async url=>{
     if(url.includes('api.open-meteo.com/v1/forecast'))return Response.json({
       current_units:{temperature_2m:'°C',relative_humidity_2m:'%',wind_speed_10m:'km/h',precipitation:'mm'},
       daily_units:{temperature_2m_max:'°C',precipitation_sum:'mm'},
@@ -160,18 +188,9 @@ test('weather returns valid forecast with current and daily data',async t=>{
     });
     return new Response(null,{status:404});
   });
-  const w=await weather('Nagpur');
-  assert.equal(w.city,'Nagpur');
-  assert.equal(w.current.tempC,28.5);
-  assert.equal(w.current.precipMm,0);
-  assert.equal(Number.isFinite(w.current.intervalSeconds),true);
+  const w=await weather('Mumbai');
   assert.equal(w.days.length,3);
-  assert.equal(w.days[0].date,'2026-11-28');
-  assert.equal(w.days[0].maxC,30);
-  assert.equal(w.days[0].rainMm,0);
-  assert.equal(w.days[2].maxC,28);
-  assert.equal(w.days[2].rainMm,10);
-  assert.equal(w.type,'Modelled current conditions and daily forecast');
+  assert.deepEqual(w.days.map(day=>day.date),['2026-11-28','2026-11-29','2026-11-30']);
 });
 
 test('weather treats missing precipitation as unavailable not zero',async t=>{
@@ -181,13 +200,15 @@ test('weather treats missing precipitation as unavailable not zero',async t=>{
       current_units:{temperature_2m:'°C',relative_humidity_2m:'%',wind_speed_10m:'km/h',precipitation:'mm'},
       daily_units:{temperature_2m_max:'°C',precipitation_sum:'mm'},
       current:{time:'2026-11-28T14:00',temperature_2m:28.5,relative_humidity_2m:60,wind_speed_10m:10.2,precipitation:null,interval:900},
-      daily:{time:['2026-11-28','2026-11-29','2026-11-30'],temperature_2m_max:[30,29,28],precipitation_sum:[0,5,10]}
+      daily:{time:['2026-11-28','2026-11-29','2026-11-30'],temperature_2m_max:[30,29,28],precipitation_sum:[null,5,10]}
     });
     return new Response(null,{status:404});
   });
   const w=await weather('Nagpur');
   assert.equal(w.current.precipMm,null);
   assert.equal(Number.isFinite(w.current.precipMm),false);
+  assert.equal(w.days[0].rainMm,null);
+  assert.equal(Number.isFinite(w.days[0].rainMm),false);
 });
 
 test('weather rejects missing daily arrays',async t=>{

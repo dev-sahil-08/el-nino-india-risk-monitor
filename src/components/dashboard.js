@@ -48,10 +48,10 @@ export function renderDashboard() {
 
       <section id="monsoon-monitor" class="content-section forecast-section" aria-labelledby="forecast-title">
         <div class="section-heading">
-          <div><p class="eyebrow eyebrow-dark">THE NEXT THREE DAYS</p><h2 id="forecast-title">Your upcoming weather</h2></div>
+          <div><p class="eyebrow eyebrow-dark">UPCOMING FORECAST</p><h2 id="forecast-title">Your upcoming weather</h2></div>
           <p>Daily high temperatures and total rainfall from the local forecast.</p>
         </div>
-        <p id="forecast-status" class="section-status" aria-live="polite">Loading the three-day forecast…</p>
+        <p id="forecast-status" class="section-status" aria-live="polite">Loading daily forecast…</p>
         <div id="forecast-days" class="forecast-list" aria-live="polite"></div>
         <p class="forecast-note">Rainfall bars compare the forecast days shown here. Forecasts can change; these amounts are not flood predictions.</p>
         <p id="risk-summary" class="risk-context" aria-live="polite">First-day screening will appear when forecast data is available.</p>
