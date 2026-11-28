@@ -10,7 +10,9 @@ function load(source,ttl,parse){
     const path=source===ONI?'/feeds/oni':source===ALERT?'/feeds/advisory':source;
     const res=await fetch(path,{signal:AbortSignal.timeout(10000)});
     if(!res.ok) throw new ApiError(res.status===429?'Provider rate limit; retry later.':'Provider unavailable.',503);
-    const data=parse(await res.text()); entry.until=Date.now()+ttl;
+    const body=await res.text();
+    if(!body||!body.trim()) throw new ApiError('Climate feed returned an empty response.',502);
+    const data=parse(body); entry.until=Date.now()+ttl;
     return {...data,source,retrievedAt:new Date().toISOString()};
   }catch(e){entry.until=Date.now()+15000;throw e instanceof ApiError?e:new ApiError('Climate feed unavailable or invalid. Please retry.');}})();
   cache.set(source,entry);return entry.promise;
@@ -30,7 +32,9 @@ export function weather(city){
   if(!Object.hasOwn(cities,city))throw new ApiError('Unsupported city.',400);
   const [latitude,longitude]=cities[city];const q=new URLSearchParams({latitude,longitude,current:'temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation',daily:'temperature_2m_max,precipitation_sum',forecast_days:3,timezone:'Asia/Kolkata'});
   return load('https://api.open-meteo.com/v1/forecast?'+q,600000,text=>{
-    const {current:c,daily:d}=JSON.parse(text);if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(c?.time)||!Array.isArray(d?.time)||!d.time.length)throw Error();
+    const {current:c,daily:d,current_units:cu,daily_units:du}=JSON.parse(text);
+    if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(c?.time)||Number.isNaN(Date.parse(c.time))||!Array.isArray(d?.time)||!d.time.length)throw Error();
+    if((cu?.temperature_2m&&cu.temperature_2m!=='°C')||(du?.precipitation_sum&&du.precipitation_sum!=='mm'))throw Error();
     const days=d.time.map((date,i)=>{if(!/^\d{4}-\d\d-\d\d$/.test(date))throw Error();return {date,maxC:num(d.temperature_2m_max?.[i],-80,65),rainMm:num(d.precipitation_sum?.[i],0,3000)};});
     return {city,latitude,longitude,timezone:'Asia/Kolkata',type:'Modelled current conditions and daily forecast',current:{time:c.time,tempC:num(c.temperature_2m,-80,65),humidityPct:num(c.relative_humidity_2m,0,100),windKmh:num(c.wind_speed_10m,0,500),precipMm:num(c.precipitation,0,1000),intervalSeconds:c.interval},days};
   });

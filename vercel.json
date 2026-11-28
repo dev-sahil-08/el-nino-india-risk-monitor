@@ -1,0 +1,13 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/feeds/oni",
+      "destination": "/api/feeds?name=oni"
+    },
+    {
+      "source": "/feeds/advisory",
+      "destination": "/api/feeds?name=advisory"
+    }
+  ]
+}

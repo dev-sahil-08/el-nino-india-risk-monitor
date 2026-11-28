@@ -1,6 +1,7 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import {risk, dashboard, weather, enso, advisory, clearFeedCache} from '../src/climate.js';
+import feedsHandler from '../api/feeds.js';
 import { renderDashboard } from '../src/components/dashboard.js';
 import { renderNavbar } from '../src/components/navbar.js';
 
@@ -70,4 +71,70 @@ test('both NOAA sources fail independently',async t=>{
   });
   await assert.rejects(enso());
   await assert.rejects(advisory());
+});
+
+function mockRes(){
+  const headers={};
+  return {
+    statusCode:200,
+    body:'',
+    headers,
+    setHeader(k,v){headers[k.toLowerCase()]=v;},
+    end(chunk=''){this.body=chunk;}
+  };
+}
+
+test('Vercel proxy serves valid NOAA ONI and advisory feeds with cache headers',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('oni.ascii.txt'))return new Response('SEAS YR TOTAL ANOM\nDJF 2024 27.1 1.50');
+    if(url.includes('ensodisc.shtml'))return new Response('<html><p>10 January 2025 ENSO Alert System Status: Neutral Synopsis: normal.</p></html>');
+    return new Response(null,{status:404});
+  });
+
+  const oniRes=mockRes();
+  await feedsHandler({method:'GET',url:'/api/feeds?name=oni',query:{name:'oni'}},oniRes);
+  assert.equal(oniRes.statusCode,200);
+  assert.match(oniRes.headers['cache-control'],/s-maxage=3600/);
+  assert.match(oniRes.body,/DJF 2024/);
+
+  const advRes=mockRes();
+  await feedsHandler({method:'GET',url:'/api/feeds?name=advisory',query:{name:'advisory'}},advRes);
+  assert.equal(advRes.statusCode,200);
+  assert.match(advRes.body,/ENSO Alert System Status/);
+});
+
+test('Vercel proxy rejects unknown feeds, bad methods, malformed bodies, rate limits, and timeouts',async t=>{
+  const badMethod=mockRes();
+  await feedsHandler({method:'POST',url:'/api/feeds?name=oni',query:{name:'oni'}},badMethod);
+  assert.equal(badMethod.statusCode,405);
+
+  const unknownRes=mockRes();
+  await feedsHandler({method:'GET',url:'/api/feeds?name=evil',query:{name:'evil'}},unknownRes);
+  assert.equal(unknownRes.statusCode,404);
+
+  t.mock.method(globalThis,'fetch',async()=>new Response('<html>Maintenance page</html>'));
+  const malformedRes=mockRes();
+  await feedsHandler({method:'GET',url:'/api/feeds?name=oni',query:{name:'oni'}},malformedRes);
+  assert.equal(malformedRes.statusCode,502);
+
+  t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:429}));
+  const rateLimitRes=mockRes();
+  await feedsHandler({method:'GET',url:'/api/feeds?name=oni',query:{name:'oni'}},rateLimitRes);
+  assert.equal(rateLimitRes.statusCode,503);
+
+  t.mock.method(globalThis,'fetch',async()=>{const e=new Error('timed out');e.name='TimeoutError';throw e;});
+  const timeoutRes=mockRes();
+  await feedsHandler({method:'GET',url:'/api/feeds?name=advisory',query:{name:'advisory'}},timeoutRes);
+  assert.equal(timeoutRes.statusCode,504);
+});
+
+test('weather rejects mismatched Open-Meteo units',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async()=>Response.json({
+    current_units:{temperature_2m:'°F'},
+    daily_units:{precipitation_sum:'mm'},
+    current:{time:'2026-11-28T14:00',temperature_2m:80},
+    daily:{time:['2026-11-28'],temperature_2m_max:[85],precipitation_sum:[0]}
+  }));
+  await assert.rejects(weather('Nagpur'));
 });
