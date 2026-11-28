@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* 
+  El Niño India Risk Monitor
+  Clean, Accessible, Professional Light Scientific Theme
+  Primary Font: Plus Jakarta Sans
+  Selective Monospace: JetBrains Mono (numerical metrics & data tags only)
+*/
+
+@theme {
+  --color-canvas: #f8fafc;
+  --color-panel: #ffffff;
+  --color-panel-muted: #f1f5f9;
+  --color-border-subtle: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  --color-ink-primary: #0f172a;
+  --color-ink-secondary: #334155;
+  --color-ink-tertiary: #64748b;
+  --color-ink-muted: #94a3b8;
+  
+  --color-navy: #1e293b;
+  --color-climate-blue: #0284c7;
+  --color-climate-deep: #0369a1;
+  --color-climate-cyan: #0891b2;
+  --color-climate-teal: #0f766e;
+  
+  --color-risk-normal: #15803d;
+  --color-risk-watch: #d97706;
+  --color-risk-elevated: #ea580c;
+  --color-risk-severe: #dc2626;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color-scheme: light;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #334155;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* Ensure sticky navbar does not overlap section headers on anchor jump */
+  section[id], main[id], footer[id] {
+    scroll-margin-top: 5rem;
+  }
+
+  /* Clear, approachable headings with natural Plus Jakarta Sans styling */
+  h1, h2, h3, h4, h5, h6 {
+    color: #0f172a;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+  }
+
+  p {
+    line-height: 1.6;
+  }
+
+  /* Selective JetBrains Mono: only for numerical data, coordinates, and technical badges */
+  .font-mono, code, kbd, samp {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-feature-settings: "zero", "tnum";
+  }
+}
+
+@layer utilities {
+  .border-hairline {
+    border-color: #e2e8f0;
+  }
+  
+  .bg-grid-scientific {
+    background-size: 24px 24px;
+    background-image: 
+      linear-gradient(to right, rgba(226, 232, 240, 0.45) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(226, 232, 240, 0.45) 1px, transparent 1px);
+  }
+}
