@@ -274,6 +274,50 @@ h1, h2, h3 { letter-spacing: -.04em; }
 .forecast-chart-unknown { fill: #8a928b; font-family: inherit; font-size: 13px; font-weight: 700; }
 .forecast-note { margin: 14px 0 0; color: #788378; font-size: 10px; }
 .risk-context { margin: 8px 0 0; color: #647568; font-size: 10px; }
+.weather-map-shell { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(270px, .95fr); gap: 22px; padding: 18px; border: 1px solid #e1e5d8; border-radius: 5px; background: #fffefa; }
+.weather-map-visual, .weather-map-cities { min-width: 0; }
+.weather-map-status { margin: 0 0 12px; color: #647568; font-size: 11px; }
+.weather-map-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: #637269; font-size: 9px; }
+.weather-map-legend-ramp { width: 90px; height: 7px; border-radius: 6px; background: linear-gradient(90deg, #6397a6, #77946f 50%, #be865b); }
+.weather-map-unknown-key { display: inline-flex; align-items: center; gap: 5px; margin-left: 5px; }
+.weather-map-unknown-key i { width: 8px; height: 8px; border-radius: 50%; background: #a2aaa1; }
+.weather-map-help, .weather-map-city-help { margin: 9px 0 0; color: #788378; font-size: 10px; line-height: 1.5; }
+.india-weather-map-svg { display: block; width: min(100%, 440px); height: auto; margin: 5px auto 0; overflow: visible; }
+.india-weather-map-outline { fill: #edf1e8; stroke: #91a28e; stroke-width: 1.7; stroke-linejoin: round; }
+.weather-map-marker { cursor: pointer; outline: none; }
+.weather-map-marker-dot { stroke: #fffefa; stroke-width: 2; transition: r .15s ease, stroke .15s ease; }
+.weather-map-marker-label { fill: #fffefa; stroke: #d7ded2; stroke-width: 1; }
+.weather-map-marker-temperature { fill: #294a39; font-family: inherit; font-size: 9px; font-weight: 750; pointer-events: none; }
+.weather-map-marker.is-selected .weather-map-marker-dot { stroke: #234a3b; stroke-width: 3; }
+.weather-map-marker.is-selected .weather-map-marker-label { stroke: #315b45; stroke-width: 1.5; }
+.weather-map-marker:focus-visible .weather-map-marker-dot { stroke: #192f24; stroke-width: 3.5; }
+.weather-map-marker:focus-visible .weather-map-marker-label { stroke: #192f24; stroke-width: 2; }
+.weather-map-source { margin: 4px 0 0; color: #788378; font-size: 9px; text-align: center; }
+.weather-map-source a { color: #536f56; text-decoration: underline; text-underline-offset: 2px; }
+.weather-map-cities { padding: 10px 0 0; }
+.weather-map-cities h3 { margin: 0; color: #294a39; font-size: 15px; }
+.weather-map-city-help { margin: 5px 0 13px; }
+.weather-map-city-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.weather-map-city {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #e1e5d8;
+  border-radius: 4px;
+  background: #fffefa;
+  color: #294a39;
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.weather-map-city:hover { border-color: #9bab8e; background: #f7f8f1; }
+.weather-map-city.is-selected { border-color: #58765b; background: #eff3e8; }
+.weather-map-city:focus-visible { outline: 2px solid #58765b; outline-offset: 2px; }
+.weather-map-city-heading { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+.weather-map-city-heading strong:first-child { overflow: hidden; font-size: 11px; text-overflow: ellipsis; }
+.weather-map-city-temperature { flex: 0 0 auto; color: #426d77; font-size: 10px; }
+.weather-map-city-rain { display: block; margin-top: 5px; color: #718075; font-size: 9px; line-height: 1.35; overflow-wrap: anywhere; }
+.weather-map-city-rain.is-unavailable { color: #8a6e5e; }
+.weather-map-method { margin: 10px 0 0; color: #788378; font-size: 10px; }
 .monsoon-window-section { padding-top: 68px; }
 .mw-status { min-height: 20px; margin: -5px 0 14px; color: #65756a; font-size: 11px; }
 .mw-shell { overflow: hidden; border: 1px solid #dfe4d8; border-radius: 5px; background: #fffefa; }
@@ -453,6 +497,11 @@ h1, h2, h3 { letter-spacing: -.04em; }
   .source-grid { max-width: 650px; }
 }
 
+@media (max-width: 760px) {
+  .weather-map-shell { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .weather-map-cities { padding-top: 0; }
+}
+
 @media (max-width: 640px) {
   html { scroll-padding-top: 4.5rem; }
   .nav-shell { width: calc(100% - 32px); height: 64px; }
@@ -479,6 +528,9 @@ h1, h2, h3 { letter-spacing: -.04em; }
   .forecast-chart { padding: 15px 12px 10px; }
   .forecast-chart-empty { min-height: 150px; }
   .forecast-chart-axis-label, .forecast-chart-date-label { font-size: 9px; }
+  .weather-map-shell { gap: 10px; padding: 13px; }
+  .weather-map-city-list { gap: 6px; }
+  .weather-map-city { padding: 9px; }
   .forecast-day { display: grid; grid-template-columns: 1fr auto; min-height: 0; padding: 15px 17px; }
   .forecast-day:first-child { padding-top: 13px; }
   .forecast-date { grid-column: 1 / -1; margin-bottom: 10px; }

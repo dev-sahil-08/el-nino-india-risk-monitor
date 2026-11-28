@@ -1,7 +1,8 @@
-import {cities, dashboard, enso, advisory, summerRain, lastSummer} from './climate.js';
+import {cities, dashboard, enso, advisory, summerRain, lastSummer, weather as cityWeather} from './climate.js';
 import {analyzeMonsoonWindow} from './monsoonWindow.js';
 import {interpretMonsoonWindow} from './monsoonIntelligence.js';
 import {renderForecastCharts as renderDailyForecastCharts} from './forecastCharts.js';
+import {normalizeCityWeatherResults, renderIndiaWeatherMap} from './indiaWeatherMap.js';
 
 const $ = id => document.getElementById(id);
 const unit = (value, label) => Number.isFinite(value) ? `${value} ${label}` : 'Unavailable';
@@ -12,6 +13,12 @@ const line = (element, text, className = '') => {
   element.append(paragraph);
   return paragraph;
 };
+
+function loadMapCityWeather() {
+  const cityNames = Object.keys(cities);
+  return Promise.allSettled(cityNames.map(cityWeather))
+    .then(results => normalizeCityWeatherResults(cityNames, results));
+}
 
 function credit(element, data, name) {
   const link = document.createElement('a');
@@ -417,7 +424,27 @@ export function connect() {
   const status = $('feed-status');
   let sequence = 0;
   let latestWindowWeather = null;
+  const weatherMapElements = {
+    markers:$('india-weather-map-markers'),
+    cityList:$('weather-map-city-list'),
+    status:$('weather-map-status'),
+  };
   city.replaceChildren(...Object.keys(cities).map(name => new Option(name, name)));
+
+  $('india-weather-map').addEventListener('click', event => {
+    const marker = event.target.closest('[data-map-city]');
+    const selectedCity = marker?.dataset.mapCity;
+    if (!selectedCity || !Object.hasOwn(cities, selectedCity) || city.value === selectedCity) return;
+    city.value = selectedCity;
+    city.dispatchEvent(new Event('change', {bubbles:true}));
+  });
+
+  $('india-weather-map').addEventListener('keydown', event => {
+    const marker = event.target.closest('g.weather-map-marker[data-map-city]');
+    if (!marker || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    marker.dispatchEvent(new MouseEvent('click', {bubbles:true}));
+  });
 
   $('monsoon-window-timeline').addEventListener('click', event => {
     const button = event.target.closest('button[data-window-day]');
@@ -448,6 +475,7 @@ export function connect() {
     activeSequence = currentSequence;
     const selected = city.value;
     latestWindowWeather = null;
+    renderIndiaWeatherMap(weatherMapElements, null, selected, true);
     $('hero-city').textContent = selected;
     $('hero-temp').textContent = '—';
     $('hero-temp-unit').textContent = '';
@@ -523,6 +551,7 @@ export function connect() {
           ? `First-day project screen: heat ${firstRisk.heat.toLowerCase()} · rainfall ${firstRisk.rain.toLowerCase()}. These screening heuristics are not official warnings or flood-risk predictions.`
           : 'First-day screening is unavailable because the first daily input is not an upcoming forecast day.';
       }),
+      show(loadMapCityWeather(), [weatherMapElements.status], rows => renderIndiaWeatherMap(weatherMapElements, rows, selected)),
       show(Promise.all([
         enso().catch(() => null),
         advisory().catch(() => null),

@@ -1,3 +1,5 @@
+import {INDIA_OUTLINE_PATH} from '../indiaWeatherMap.js';
+
 export function renderDashboard() {
   return `
     <main id="dashboard" class="site-main">
@@ -71,6 +73,34 @@ export function renderDashboard() {
           <summary>See recent monsoon rainfall context</summary>
           <div id="archive" class="history-content" aria-live="polite">Loading historical rainfall…</div>
         </details>
+      </section>
+
+      <section id="india-weather-map" class="content-section weather-map-section" aria-labelledby="india-weather-map-title">
+        <div class="section-heading">
+          <div><p class="eyebrow eyebrow-dark">LIVE CITY CONDITIONS</p><h2 id="india-weather-map-title">Weather across India</h2></div>
+          <p>Compare current modelled temperatures and recent rainfall for supported city points.</p>
+        </div>
+        <div class="weather-map-shell">
+          <div class="weather-map-visual">
+            <p id="weather-map-status" class="weather-map-status" role="status" aria-live="polite">Loading current weather for supported cities…</p>
+            <div class="weather-map-legend" aria-label="Map temperature color key">
+              <span>Cooler · 15 °C</span><span class="weather-map-legend-ramp" aria-hidden="true"></span><span>Warmer · 35 °C+</span>
+              <span class="weather-map-unknown-key"><i aria-hidden="true"></i> Unavailable</span>
+            </div>
+            <p class="weather-map-help">Marker labels show temperature in °C. Hover or focus a marker for its recent rainfall; select it to update the dashboard.</p>
+            <svg id="india-weather-map-svg" class="india-weather-map-svg" viewBox="0 0 420 420" role="group" aria-label="Interactive India city weather map">
+              <path class="india-weather-map-outline" d="${INDIA_OUTLINE_PATH}" fill-rule="evenodd" aria-hidden="true"></path>
+              <g id="india-weather-map-markers"></g>
+            </svg>
+            <p class="weather-map-source">Country outline: <a href="https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_110m_admin_0_countries.geojson" target="_blank" rel="noreferrer">Natural Earth 1:110m</a> · generalized national boundary.</p>
+          </div>
+          <aside class="weather-map-cities" aria-label="Supported city weather">
+            <h3>City conditions</h3>
+            <p class="weather-map-city-help">Current temperature and precipitation in the provider’s recent interval.</p>
+            <div id="weather-map-city-list" class="weather-map-city-list" role="group" aria-label="Select a city to view its dashboard"></div>
+          </aside>
+        </div>
+        <p class="weather-map-method">Open-Meteo model estimates for individual city points only—not state averages, state-level risk, or official warnings.</p>
       </section>
 
       <section id="monsoon-window" class="content-section monsoon-window-section" aria-labelledby="monsoon-window-title">
