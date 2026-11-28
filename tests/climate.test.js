@@ -138,3 +138,98 @@ test('weather rejects mismatched Open-Meteo units',async t=>{
   }));
   await assert.rejects(weather('Nagpur'));
 });
+
+test('weather returns valid forecast with current and daily data',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('api.open-meteo.com/v1/forecast'))return Response.json({
+      current_units:{temperature_2m:'°C',relative_humidity_2m:'%',wind_speed_10m:'km/h',precipitation:'mm'},
+      daily_units:{temperature_2m_max:'°C',precipitation_sum:'mm'},
+      current:{time:'2026-11-28T14:00',temperature_2m:28.5,relative_humidity_2m:60,wind_speed_10m:10.2,precipitation:0,interval:900},
+      daily:{time:['2026-11-28','2026-11-29','2026-11-30'],temperature_2m_max:[30,29,28],precipitation_sum:[0,5,10]}
+    });
+    return new Response(null,{status:404});
+  });
+  const w=await weather('Nagpur');
+  assert.equal(w.city,'Nagpur');
+  assert.equal(w.current.tempC,28.5);
+  assert.equal(w.current.precipMm,0);
+  assert.equal(Number.isFinite(w.current.intervalSeconds),true);
+  assert.equal(w.days.length,3);
+  assert.equal(w.days[0].date,'2026-11-28');
+  assert.equal(w.days[0].maxC,30);
+  assert.equal(w.days[0].rainMm,0);
+  assert.equal(w.days[2].maxC,28);
+  assert.equal(w.days[2].rainMm,10);
+  assert.equal(w.type,'Modelled current conditions and daily forecast');
+});
+
+test('weather treats missing precipitation as unavailable not zero',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('api.open-meteo.com/v1/forecast'))return Response.json({
+      current_units:{temperature_2m:'°C',relative_humidity_2m:'%',wind_speed_10m:'km/h',precipitation:'mm'},
+      daily_units:{temperature_2m_max:'°C',precipitation_sum:'mm'},
+      current:{time:'2026-11-28T14:00',temperature_2m:28.5,relative_humidity_2m:60,wind_speed_10m:10.2,precipitation:null,interval:900},
+      daily:{time:['2026-11-28','2026-11-29','2026-11-30'],temperature_2m_max:[30,29,28],precipitation_sum:[0,5,10]}
+    });
+    return new Response(null,{status:404});
+  });
+  const w=await weather('Nagpur');
+  assert.equal(w.current.precipMm,null);
+  assert.equal(Number.isFinite(w.current.precipMm),false);
+});
+
+test('weather rejects missing daily arrays',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('api.open-meteo.com/v1/forecast'))return Response.json({
+      current_units:{temperature_2m:'°C'},
+      daily_units:{precipitation_sum:'mm'},
+      current:{time:'2026-11-28T14:00',temperature_2m:28.5},
+      daily:{time:[]}
+    });
+    return new Response(null,{status:404});
+  });
+  await assert.rejects(weather('Nagpur'));
+});
+
+test('weather rejects short daily arrays',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.includes('api.open-meteo.com/v1/forecast'))return Response.json({
+      current_units:{temperature_2m:'°C',relative_humidity_2m:'%',wind_speed_10m:'km/h',precipitation:'mm'},
+      daily_units:{temperature_2m_max:'°C',precipitation_sum:'mm'},
+      current:{time:'2026-11-28T14:00',temperature_2m:28.5,relative_humidity_2m:60,wind_speed_10m:10.2,precipitation:0,interval:900},
+      daily:{time:['2026-11-28'],temperature_2m_max:[30],precipitation_sum:[]}
+    });
+    return new Response(null,{status:404});
+  });
+  await assert.rejects(weather('Nagpur'));
+});
+
+test('weather handles upstream HTTP failure',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:502}));
+  await assert.rejects(weather('Nagpur'));
+});
+
+test('weather handles upstream timeout',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async()=>{const e=new Error('timeout');e.name='TimeoutError';throw e;});
+  await assert.rejects(weather('Nagpur'));
+});
+
+test('Open-Meteo failure does not block ONI',async t=>{
+  clearFeedCache();
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url==='/feeds/oni')return new Response('SEAS YR TOTAL ANOM\nDJF 2000 26.1 -0.55');
+    if(url.includes('api.open-meteo.com'))throw new Error('Open-Meteo down');
+    return new Response(null,{status:404});
+  });
+  const [d]=await Promise.all([dashboard('Nagpur')]);
+  assert.equal(d.enso.band,'Cool range');
+  assert.equal(d.weather,null);
+  assert.equal(d.risk,null);
+  assert.match(d.errors.weather,/unavailable|timeout/);
+});

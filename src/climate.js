@@ -33,10 +33,13 @@ export function weather(city){
   const [latitude,longitude]=cities[city];const q=new URLSearchParams({latitude,longitude,current:'temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation',daily:'temperature_2m_max,precipitation_sum',forecast_days:3,timezone:'Asia/Kolkata'});
   return load('https://api.open-meteo.com/v1/forecast?'+q,600000,text=>{
     const {current:c,daily:d,current_units:cu,daily_units:du}=JSON.parse(text);
-    if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(c?.time)||Number.isNaN(Date.parse(c.time))||!Array.isArray(d?.time)||!d.time.length)throw Error();
+    if(!c||!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(c.time)||Number.isNaN(Date.parse(c.time)))throw Error();
+    if(!Array.isArray(d?.time)||!d.time.length)throw Error();
+    if(!Array.isArray(d.temperature_2m_max)||!Array.isArray(d.precipitation_sum))throw Error();
+    if(d.temperature_2m_max.length<d.time.length||d.precipitation_sum.length<d.time.length)throw Error();
     if((cu?.temperature_2m&&cu.temperature_2m!=='°C')||(du?.precipitation_sum&&du.precipitation_sum!=='mm'))throw Error();
-    const days=d.time.map((date,i)=>{if(!/^\d{4}-\d\d-\d\d$/.test(date))throw Error();return {date,maxC:num(d.temperature_2m_max?.[i],-80,65),rainMm:num(d.precipitation_sum?.[i],0,3000)};});
-    return {city,latitude,longitude,timezone:'Asia/Kolkata',type:'Modelled current conditions and daily forecast',current:{time:c.time,tempC:num(c.temperature_2m,-80,65),humidityPct:num(c.relative_humidity_2m,0,100),windKmh:num(c.wind_speed_10m,0,500),precipMm:num(c.precipitation,0,1000),intervalSeconds:c.interval},days};
+    const days=d.time.map((date,i)=>{if(!/^\d{4}-\d\d-\d\d$/.test(date))throw Error();return {date,maxC:num(d.temperature_2m_max[i],-80,65),rainMm:num(d.precipitation_sum[i],0,3000)};});
+    return {city,latitude,longitude,timezone:'Asia/Kolkata',type:'Modelled current conditions and daily forecast',current:{time:c.time,tempC:num(c.temperature_2m,-80,65),humidityPct:num(c.relative_humidity_2m,0,100),windKmh:num(c.wind_speed_10m,0,500),precipMm:num(c.precipitation,0,1000),intervalSeconds:Number.isFinite(c.interval)?c.interval:null},days};
   });
 }
 export const methodology='City forecast for the first local calendar day. Heat: moderate from 35 °C, high from 40 °C (daily maximum). Rain: moderate from 25 mm, high from 65 mm (daily total). Lower values are low; missing inputs are not rated. These screening thresholds are not official warnings or estimates of flooding, drought or personal heat stress.';

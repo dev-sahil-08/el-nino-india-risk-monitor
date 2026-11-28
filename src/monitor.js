@@ -13,7 +13,7 @@ export function connect(){const city=$('city'),status=$('feed-status'),tracker=p
  status.textContent=e&&w?'ONI and weather available':e||w?'One feed unavailable':'Feeds unavailable';
  const metrics=[e?`${e.band} · ${e.latest.season} ${e.latest.year}`:'Unavailable',unit(e?.latest.anomalyC,'°C'),unit(w?.current.tempC,'°C'),unit(w?.days[0]?.rainMm,'mm')];metrics.forEach((m,i)=>$('metric-'+i).textContent=m);
  $('asof').textContent=w?'Open-Meteo city estimate: '+w.current.time.replace('T',' ')+' IST.':'City estimate unavailable.';if(!w){rain.textContent=risk.textContent=d.errors.weather||'Weather unavailable';return;}
- rain.replaceChildren();line(rain,`${w.city} · model estimate at ${w.current.time.replace('T',' ')} IST. Humidity ${unit(w.current.humidityPct,'%')}; wind ${unit(w.current.windKmh,'km/h')}; precipitation ${unit(w.current.precipMm,'mm')} over ${w.current.intervalSeconds} seconds.`);
+ rain.replaceChildren();line(rain,`${w.city} · model estimate at ${w.current.time.replace('T',' ')} IST. Humidity ${unit(w.current.humidityPct,'%')}; wind ${unit(w.current.windKmh,'km/h')}; precipitation ${unit(w.current.precipMm,'mm')} over ${Number.isFinite(w.current.intervalSeconds)?w.current.intervalSeconds:'unknown'} seconds.`);
  for(const day of w.days)line(rain,`${day.date} forecast · ${unit(day.rainMm,'mm')} precipitation · high ${unit(day.maxC,'°C')}`);credit(rain,w,'Open-Meteo');
  risk.replaceChildren();line(risk,`${r.city} (${w.latitude}° N, ${w.longitude}° E) · ${r.date}`);line(risk,`Heat: ${r.heat} (${unit(r.maxC,'°C')}). Rain: ${r.rain} (${unit(r.rainMm,'mm')}).`);line(risk,r.methodology);credit(risk,r,'Open-Meteo forecast inputs');})]);}
  $('refresh').onclick=city.onchange=refresh;refresh();
