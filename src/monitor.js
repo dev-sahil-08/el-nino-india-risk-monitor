@@ -1,4 +1,5 @@
 import {cities, dashboard, enso, advisory, summerRain, lastSummer} from './climate.js';
+import {analyzeMonsoonWindow} from './monsoonWindow.js';
 
 const $ = id => document.getElementById(id);
 const unit = (value, label) => Number.isFinite(value) ? `${value} ${label}` : 'Unavailable';
@@ -44,6 +45,220 @@ function chart(element, rows) {
 function forecastDate(date) {
   const parsed = new Date(`${date}T12:00:00`);
   return Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'});
+}
+
+function formatWindowDate(date) {
+  const parsed = new Date(`${date}T12:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'});
+}
+
+function formatWindowShortDate(date) {
+  const parsed = new Date(`${date}T12:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? date : parsed.toLocaleDateString('en-IN', {weekday:'short', day:'numeric', timeZone:'UTC'});
+}
+
+function windowValue(value, unit) {
+  return Number.isFinite(value) ? `${value} ${unit}` : 'Unknown';
+}
+
+function windowCondition(day) {
+  if (day.rainClass === 'unknown') return 'unknown';
+  if (day.rainClass === 'between' || (day.rainClass === 'rain' && day.heatSignal)) return 'mixed';
+  if (day.heatSignal) return 'heat';
+  return day.rainClass;
+}
+
+function appendWindowParagraph(parent, text, className = '') {
+  const paragraph = document.createElement('p');
+  paragraph.textContent = text;
+  if (className) paragraph.className = className;
+  parent.append(paragraph);
+  return paragraph;
+}
+
+function renderWindowDayDetail(result, date) {
+  const detail = $('monsoon-window-detail');
+  detail.replaceChildren();
+  const day = result?.days.find(item => item.date === date);
+  if (!day) {
+    appendWindowParagraph(detail, 'Select an available forecast day to see its details.');
+    return;
+  }
+
+  const heading = document.createElement('h3');
+  heading.className = 'mw-detail-date';
+  heading.textContent = formatWindowDate(day.date);
+  const values = document.createElement('div');
+  values.className = 'mw-values';
+  for (const [label, value] of [['Daily high', windowValue(day.maxC, '°C')], ['Daily rainfall', windowValue(day.rainMm, 'mm')]]) {
+    const item = document.createElement('p');
+    const name = document.createElement('span');
+    name.textContent = label;
+    const reading = document.createElement('strong');
+    reading.textContent = value;
+    item.append(name, reading);
+    values.append(item);
+  }
+
+  const signals = document.createElement('div');
+  signals.className = 'mw-day-signals';
+  if (day.rainClass === 'unknown') {
+    appendWindowParagraph(signals, 'Rainfall is unknown; this day is not classified as rainy or dry.');
+  } else if (day.rainClass === 'rain') {
+    appendWindowParagraph(signals, 'Rain day: daily rainfall meets the project threshold of 2 mm.');
+  } else if (day.rainClass === 'dry') {
+    appendWindowParagraph(signals, 'Dry day: daily rainfall is at or below the project threshold of 1 mm.');
+  } else {
+    appendWindowParagraph(signals, 'Rainfall is between the project rain and dry thresholds.');
+  }
+  if (day.maxC === null) {
+    appendWindowParagraph(signals, 'Heat signal is unknown because the daily high is unavailable.');
+  } else if (day.heatSignal) {
+    appendWindowParagraph(signals, 'Heat signal: daily maximum reaches 35 °C.');
+  } else {
+    appendWindowParagraph(signals, 'No heat signal at the 35 °C project threshold.');
+  }
+  const transition = result.transitions.find(item => item.date === day.date);
+  if (transition) {
+    appendWindowParagraph(signals, `Pattern change: ${transition.from} conditions shift to ${transition.to} conditions.`);
+  }
+
+  detail.append(heading, values, signals);
+}
+
+function renderWindowPatterns(result) {
+  const overview = $('monsoon-window-patterns');
+  overview.replaceChildren();
+  if (result.status !== 'available') {
+    appendWindowParagraph(overview, 'Some forecast inputs are missing or unavailable. Available day values are shown above, but pattern summaries are withheld.', 'mw-incomplete');
+    $('monsoon-window-meaning').replaceChildren();
+    appendWindowParagraph($('monsoon-window-meaning'), 'No overall pattern conclusion is made from incomplete forecast inputs.');
+    return;
+  }
+
+  const groups = [
+    {label:'Rain windows', periods:result.rainWindows, empty:'No rain window identified in the available forecast.', describe:period => `${period.length} day${period.length === 1 ? '' : 's'} · ${formatWindowDate(period.startDate)}${period.length > 1 ? ` – ${formatWindowDate(period.endDate)}` : ''}`},
+    {label:'Dry stretches', periods:result.dryStretches, empty:'No two-day dry stretch identified in the available forecast.', describe:period => `${period.length} consecutive days · ${formatWindowDate(period.startDate)} – ${formatWindowDate(period.endDate)}`},
+    {label:'Heat signals', periods:result.heatPeriods, empty:'No heat signal identified in the available forecast.', describe:period => `${period.length === 1 ? formatWindowDate(period.startDate) : `${formatWindowDate(period.startDate)} – ${formatWindowDate(period.endDate)}`} · daily high reaches ${period.maxC} °C`},
+  ];
+
+  for (const group of groups) {
+    const section = document.createElement('section');
+    section.className = 'mw-pattern-group';
+    const title = document.createElement('h4');
+    title.textContent = group.label;
+    section.append(title);
+    if (!group.periods.length) {
+      appendWindowParagraph(section, group.empty);
+    } else {
+      const list = document.createElement('ul');
+      for (const period of group.periods) {
+        const item = document.createElement('li');
+        item.textContent = group.describe(period);
+        list.append(item);
+      }
+      section.append(list);
+    }
+    overview.append(section);
+  }
+  if (result.transitions.length) {
+    const transitions = document.createElement('section');
+    transitions.className = 'mw-pattern-group mw-transitions';
+    const title = document.createElement('h4');
+    title.textContent = 'Transitions';
+    transitions.append(title);
+    const list = document.createElement('ul');
+    for (const transition of result.transitions) {
+      const item = document.createElement('li');
+      item.textContent = `${transition.from} → ${transition.to} · ${formatWindowDate(transition.date)}`;
+      list.append(item);
+    }
+    transitions.append(list);
+    overview.append(transitions);
+  }
+
+  const meaning = $('monsoon-window-meaning');
+  meaning.replaceChildren();
+  const descriptions = result.explanations.filter(text => !text.startsWith('Rainfall data is missing') && !text.startsWith('Temperature data is missing'));
+  appendWindowParagraph(meaning, descriptions.length
+    ? descriptions.join(' ')
+    : 'No rain window, two-day dry stretch, heat signal or clear rain-to-dry transition was identified in the available forecast.');
+}
+
+function renderMonsoonWindow(weather, error = '') {
+  const status = $('monsoon-window-status');
+  const city = $('monsoon-window-city');
+  const timeline = $('monsoon-window-timeline');
+  const result = analyzeMonsoonWindow(weather);
+  timeline.replaceChildren();
+  timeline.style.setProperty('--mw-day-count', result.days.length || 1);
+
+  if (result.status === 'unavailable' || (result.status === 'insufficient' && !result.days.length)) {
+    status.textContent = error
+      ? `Monsoon Window unavailable: ${error}`
+      : `Monsoon Window unavailable: ${result.explanations[0]}`;
+    city.textContent = weather?.city ? `${weather.city} · upcoming forecast` : 'Selected city · upcoming forecast';
+    appendWindowParagraph(timeline, result.explanations[0], 'mw-empty');
+    $('monsoon-window-detail').replaceChildren();
+    appendWindowParagraph($('monsoon-window-detail'), 'Day details are unavailable without forecast data.');
+    $('monsoon-window-patterns').replaceChildren();
+    appendWindowParagraph($('monsoon-window-patterns'), 'No pattern overview is available.');
+    $('monsoon-window-meaning').replaceChildren();
+    appendWindowParagraph($('monsoon-window-meaning'), 'No interpretation is available because the forecast data is unavailable.');
+    return;
+  }
+
+  city.textContent = `${result.city || 'Selected city'} · ${result.days.length} upcoming forecast day${result.days.length === 1 ? '' : 's'}`;
+  status.textContent = result.status === 'available'
+    ? `Forecast interpretation · ${result.days.length} upcoming day${result.days.length === 1 ? '' : 's'} available`
+    : result.status === 'partial'
+      ? 'Partial forecast data · known values shown; pattern summaries are withheld.'
+      : 'Forecast values unavailable · upcoming dates are shown as unknown.';
+
+  for (const day of result.days) {
+    const condition = windowCondition(day);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `mw-day mw-day--${condition}`;
+    button.dataset.windowDay = day.date;
+    button.setAttribute('aria-pressed', 'false');
+    const dayLabel = document.createElement('span');
+    dayLabel.className = 'mw-day-date';
+    dayLabel.textContent = formatWindowShortDate(day.date);
+    const conditionLabel = document.createElement('span');
+    conditionLabel.className = 'mw-day-condition';
+    conditionLabel.textContent = condition === 'unknown' ? 'Unknown' : condition[0].toUpperCase() + condition.slice(1);
+    const rainValue = document.createElement('span');
+    rainValue.className = 'mw-day-rain';
+    rainValue.textContent = windowValue(day.rainMm, 'mm');
+    const signals = document.createElement('span');
+    signals.className = 'mw-day-flags';
+    const flags = [];
+    if (day.heatSignal) flags.push('Heat');
+    if (day.rainClass === 'dry' && day.heatSignal) flags.push('Dry');
+    if (day.rainClass === 'unknown' && day.maxC !== null) flags.push('Rain unknown');
+    signals.textContent = flags.join(' · ') || '\u00a0';
+    const transition = result.transitions.find(item => item.date === day.date);
+    if (transition) {
+      const marker = document.createElement('span');
+      marker.className = 'mw-transition';
+      marker.textContent = `${transition.from} → ${transition.to}`;
+      button.append(dayLabel, conditionLabel, rainValue, signals, marker);
+    } else {
+      button.append(dayLabel, conditionLabel, rainValue, signals);
+    }
+    button.setAttribute('aria-label', `${formatWindowDate(day.date)}: ${conditionLabel.textContent}, rainfall ${windowValue(day.rainMm, 'millimetres')}, daily high ${windowValue(day.maxC, 'degrees Celsius')}${day.heatSignal ? ', heat signal' : ''}${transition ? `, transition from ${transition.from} to ${transition.to}` : ''}`);
+    timeline.append(button);
+  }
+
+  const selectedDate = result.days[0].date;
+  const firstButton = timeline.querySelector('[data-window-day]');
+  firstButton.classList.add('is-selected');
+  firstButton.setAttribute('aria-pressed', 'true');
+  renderWindowDayDetail(result, selectedDate);
+  renderWindowPatterns(result);
+  timeline.dataset.selectedDate = selectedDate;
+  timeline.dataset.analysisStatus = result.status;
 }
 
 function renderForecast(days, city, currentDate) {
@@ -167,7 +382,19 @@ export function connect() {
   const city = $('city');
   const status = $('feed-status');
   let sequence = 0;
+  let latestWindowWeather = null;
   city.replaceChildren(...Object.keys(cities).map(name => new Option(name, name)));
+
+  $('monsoon-window-timeline').addEventListener('click', event => {
+    const button = event.target.closest('button[data-window-day]');
+    if (!button || !$('monsoon-window-timeline').contains(button) || !latestWindowWeather) return;
+    $('monsoon-window-timeline').querySelectorAll('[data-window-day]').forEach(dayButton => {
+      const selected = dayButton === button;
+      dayButton.classList.toggle('is-selected', selected);
+      dayButton.setAttribute('aria-pressed', String(selected));
+    });
+    renderWindowDayDetail(analyzeMonsoonWindow(latestWindowWeather), button.dataset.windowDay);
+  });
 
   async function show(request, targets, render) {
     try {
@@ -186,6 +413,7 @@ export function connect() {
     const currentSequence = ++sequence;
     activeSequence = currentSequence;
     const selected = city.value;
+    latestWindowWeather = null;
     $('hero-city').textContent = selected;
     $('hero-temp').textContent = '—';
     $('hero-temp-unit').textContent = '';
@@ -195,6 +423,16 @@ export function connect() {
     $('hero-rain').textContent = '—';
     $('asof').textContent = 'Local estimate · loading update time';
     $('forecast-status').textContent = 'Loading the three-day forecast…';
+    $('monsoon-window-status').textContent = `Loading ${selected} forecast…`;
+    $('monsoon-window-city').textContent = `${selected} · upcoming forecast`;
+    $('monsoon-window-timeline').replaceChildren();
+    appendWindowParagraph($('monsoon-window-timeline'), 'Reading the selected city forecast…', 'mw-empty');
+    $('monsoon-window-detail').replaceChildren();
+    appendWindowParagraph($('monsoon-window-detail'), 'Forecast day details will appear here.');
+    $('monsoon-window-patterns').replaceChildren();
+    appendWindowParagraph($('monsoon-window-patterns'), 'Analyzing available forecast days…');
+    $('monsoon-window-meaning').replaceChildren();
+    appendWindowParagraph($('monsoon-window-meaning'), 'Reading the forecast pattern…');
     $('risk-summary').textContent = 'First-day screening will appear when forecast data is available.';
     $('forecast-days').replaceChildren();
     $('farmer-insights').replaceChildren(line(document.createElement('div'), 'Reading the latest forecast…'));
@@ -207,7 +445,7 @@ export function connect() {
     $('archive').textContent = 'Loading historical rainfall…';
 
     await Promise.all([
-      show(dashboard(selected), [status, $('hero-condition'), $('forecast-status'), $('farmer-insights'), $('life-insights'), $('risk-summary')], data => {
+      show(dashboard(selected), [status, $('hero-condition'), $('forecast-status'), $('farmer-insights'), $('life-insights'), $('risk-summary'), $('monsoon-window-status'), $('monsoon-window-timeline'), $('monsoon-window-detail'), $('monsoon-window-patterns'), $('monsoon-window-meaning')], data => {
         const weather = data.weather;
         if (!weather) {
           const error = data.errors.weather || 'Weather data could not be retrieved.';
@@ -217,8 +455,10 @@ export function connect() {
           $('asof').textContent = 'No local estimate is available right now.';
           renderForecast(null, selected);
           renderAdvice(null, error);
+          renderMonsoonWindow(null, error);
           return;
         }
+        latestWindowWeather = weather;
         status.textContent = weather.current.stale
           ? 'Forecast available · current conditions are more than a day old'
           : 'Latest local forecast loaded';
@@ -239,6 +479,7 @@ export function connect() {
         $('asof').textContent = `Open-Meteo estimate · ${weather.current.time.replace('T', ' ')} IST${weather.current.stale ? ' · update may be old' : ''}`;
         renderForecast(weather.days, weather.city, weather.current.time.slice(0, 10));
         renderAdvice(weather);
+        renderMonsoonWindow(weather);
         const firstRisk = data.risk;
         const currentDate = weather.current.time.slice(0, 10);
         $('risk-summary').textContent = firstRisk?.date && firstRisk.date >= currentDate

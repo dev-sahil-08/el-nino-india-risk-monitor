@@ -1,5 +1,6 @@
 const NAV_ITEMS = [
   { label: 'Local forecast', href: '#monsoon-monitor' },
+  { label: 'Monsoon Window', href: '#monsoon-window' },
   { label: 'What it means', href: '#india-risk-map' },
   { label: 'Climate outlook', href: '#el-nino-tracker' },
   { label: 'Data & sources', href: '#knowledge-centre' },

@@ -62,6 +62,43 @@ export function renderDashboard() {
         </details>
       </section>
 
+      <section id="monsoon-window" class="content-section monsoon-window-section" aria-labelledby="monsoon-window-title">
+        <div class="section-heading">
+          <div><p class="eyebrow eyebrow-dark">FORECAST · PROJECT INTERPRETATION</p><h2 id="monsoon-window-title">Monsoon Window</h2></div>
+          <p>See how rain, dry spells and heat signals line up over the days ahead.</p>
+        </div>
+        <p id="monsoon-window-status" class="mw-status" role="status" aria-live="polite">Loading the selected city forecast…</p>
+        <div class="mw-shell">
+          <div class="mw-timeline-heading">
+            <p id="monsoon-window-city" class="mw-city">Selected city · upcoming forecast</p>
+            <div class="mw-legend" aria-label="Timeline key">
+              <span class="mw-key mw-key-rain">Rain</span>
+              <span class="mw-key mw-key-dry">Dry</span>
+              <span class="mw-key mw-key-heat">Heat</span>
+              <span class="mw-key mw-key-mixed">Mixed</span>
+              <span class="mw-key mw-key-unknown">Unknown</span>
+            </div>
+          </div>
+          <div id="monsoon-window-timeline" class="mw-timeline" role="group" aria-label="Upcoming forecast days">
+            <p class="mw-empty">Waiting for the city forecast…</p>
+          </div>
+          <div id="monsoon-window-detail" class="mw-detail" aria-live="polite">
+            <p>Select a forecast day to see its details.</p>
+          </div>
+          <div class="mw-overview">
+            <h3>Weather patterns in this forecast</h3>
+            <div id="monsoon-window-patterns" class="mw-patterns" aria-live="polite">
+              <p>Pattern overview will appear when forecast data is available.</p>
+            </div>
+            <div class="mw-meaning">
+              <span class="mw-meaning-mark" aria-hidden="true">↗</span>
+              <div><h3>What this means</h3><div id="monsoon-window-meaning" aria-live="polite"><p>Reading the forecast pattern…</p></div></div>
+            </div>
+          </div>
+        </div>
+        <p class="mw-method">Daily forecast interpretation · Rain day ≥ 2 mm · Dry day ≤ 1 mm · Heat signal ≥ 35 °C. These are project heuristics, not official IMD warnings. Only forecast dates supplied by the existing weather feed are shown; fewer than seven days may be available.</p>
+      </section>
+
       <section id="india-risk-map" class="content-section meaning-section" aria-labelledby="meaning-title">
         <div class="section-heading">
           <div><p class="eyebrow eyebrow-dark">A PRACTICAL READ ON THE FORECAST</p><h2 id="meaning-title">What this means for you</h2></div>
