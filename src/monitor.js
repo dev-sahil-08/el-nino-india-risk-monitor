@@ -1,5 +1,6 @@
 import {cities, dashboard, enso, advisory, summerRain, lastSummer} from './climate.js';
 import {analyzeMonsoonWindow} from './monsoonWindow.js';
+import {interpretMonsoonWindow} from './monsoonIntelligence.js';
 
 const $ = id => document.getElementById(id);
 const unit = (value, label) => Number.isFinite(value) ? `${value} ${label}` : 'Unavailable';
@@ -126,13 +127,46 @@ function renderWindowDayDetail(result, date) {
   detail.append(heading, values, signals);
 }
 
+function renderMonsoonIntelligence(analysis) {
+  const container = $('monsoon-window-meaning');
+  container.replaceChildren();
+  const interpretation = interpretMonsoonWindow(analysis);
+  if (!interpretation.insights.length) {
+    appendWindowParagraph(container, interpretation.summary, 'mw-intelligence-summary');
+    return;
+  }
+
+  const list = document.createElement('div');
+  list.className = 'mw-insights';
+  for (const insight of interpretation.insights) {
+    const item = document.createElement('article');
+    item.className = `mw-insight mw-insight--${insight.type}`;
+    const title = document.createElement('h4');
+    title.textContent = insight.title;
+    const description = document.createElement('p');
+    description.textContent = insight.description;
+    item.append(title, description);
+    if (insight.evidence.length) {
+      const evidence = document.createElement('ul');
+      evidence.className = 'mw-insight-evidence';
+      for (const day of insight.evidence) {
+        const detail = document.createElement('li');
+        detail.textContent = `${formatWindowDate(day.date)} · Rain ${day.rainMm} mm · High ${day.maxC} °C`;
+        evidence.append(detail);
+      }
+      item.append(evidence);
+    }
+    list.append(item);
+  }
+  container.append(list);
+}
+
 function renderWindowPatterns(result) {
   const overview = $('monsoon-window-patterns');
   overview.replaceChildren();
   if (result.status !== 'available') {
     appendWindowParagraph(overview, 'Some forecast inputs are missing or unavailable. Available day values are shown above, but pattern summaries are withheld.', 'mw-incomplete');
-    $('monsoon-window-meaning').replaceChildren();
-    appendWindowParagraph($('monsoon-window-meaning'), 'No overall pattern conclusion is made from incomplete forecast inputs.');
+    renderMonsoonIntelligence(result);
     return;
   }
 
@@ -177,12 +211,7 @@ function renderWindowPatterns(result) {
     overview.append(transitions);
   }
 
-  const meaning = $('monsoon-window-meaning');
-  meaning.replaceChildren();
-  const descriptions = result.explanations.filter(text => !text.startsWith('Rainfall data is missing') && !text.startsWith('Temperature data is missing'));
-  appendWindowParagraph(meaning, descriptions.length
-    ? descriptions.join(' ')
-    : 'No rain window, two-day dry stretch, heat signal or clear rain-to-dry transition was identified in the available forecast.');
+  renderMonsoonIntelligence(result);
 }
 
 function renderMonsoonWindow(weather, error = '') {
@@ -203,8 +232,7 @@ function renderMonsoonWindow(weather, error = '') {
     appendWindowParagraph($('monsoon-window-detail'), 'Day details are unavailable without forecast data.');
     $('monsoon-window-patterns').replaceChildren();
     appendWindowParagraph($('monsoon-window-patterns'), 'No pattern overview is available.');
-    $('monsoon-window-meaning').replaceChildren();
-    appendWindowParagraph($('monsoon-window-meaning'), 'No interpretation is available because the forecast data is unavailable.');
+    renderMonsoonIntelligence(result);
     return;
   }
 
