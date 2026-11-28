@@ -5,9 +5,19 @@ import feedsHandler from '../api/feeds.js';
 import { renderDashboard } from '../src/components/dashboard.js';
 import { renderNavbar } from '../src/components/navbar.js';
 
-test('thresholds are inclusive and missing data is never low',()=>{
- for(const [maxC,rainMm,heat,rain] of [[null,null,'Not rated','Not rated'],[34,0,'Low','Low'],[35,25,'Moderate','Moderate'],[40,65,'High','High']]){
+test('temperature and rainfall thresholds retain their exact boundaries',()=>{
+ for(const [maxC,rainMm,heat,rain] of [[34.9,24.9,'Low','Low'],[35,25,'Moderate','Moderate'],[39.9,64.9,'Moderate','Moderate'],[40,65,'High','High']]){
  const result=risk({days:[{maxC,rainMm}]});assert.equal(result.heat,heat);assert.equal(result.rain,rain);}
+});
+test('risk handles missing weather and missing first forecast day',()=>{
+ for(const weather of [undefined,null,{}, {days:[]}, {days:[null]}]){
+ const result=risk(weather);assert.equal(result.heat,'Insufficient data');assert.equal(result.rain,'Insufficient data');}
+});
+test('missing temperature or rainfall does not prevent rating the other input',()=>{
+ const missingTemperature=risk({days:[{rainMm:25}]});
+ assert.equal(missingTemperature.heat,'Not rated');assert.equal(missingTemperature.rain,'Moderate');
+ const missingRainfall=risk({days:[{maxC:35}]});
+ assert.equal(missingRainfall.heat,'Moderate');assert.equal(missingRainfall.rain,'Not rated');
 });
 test('all navigation anchors resolve to dashboard sections',()=>{for(const [,id] of renderNavbar().matchAll(/href="#([\w-]+)"/g))assert.ok(renderDashboard().includes(`id="${id}"`));});
 test('partial upstream outage preserves NOAA; city requests are coalesced',async t=>{

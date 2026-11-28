@@ -15,7 +15,7 @@ Open http://localhost:5173. For subsequent runs you only need `npm.cmd run dev`.
 ## Try the demo
 1. Read the dated NOAA alert, then compare it with the latest three-month Oceanic Niño Index (ONI). The range of an index alone is not an official phase declaration.
 2. Switch from Nagpur to Delhi. Compare the city's modelled current weather, three forecast days, and June–September precipitation totals. NOAA describes the same Pacific region regardless of city.
-3. Read the regional heat and rain indicators beside the inputs used to derive them. Use the Knowledge Centre for background and official warnings.
+3. Read the city-point heat and rain ratings beside the inputs used to derive them. Use the Knowledge Centre for background and official warnings.
 
 ## Data and interpretation
 - [NOAA seasonal ONI table](https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt): observation-based sea-surface temperature anomaly in the tropical Pacific. Three initials identify the months (ASO = August–October). The tracker shows recent seasons; historical analysis compares the same season over the last ten available years. Bars show magnitude and labels give signed degrees Celsius. The warm/cool bands start at +0.5/−0.5 °C respectively.
@@ -23,7 +23,7 @@ Open http://localhost:5173. For subsequent runs you only need `npm.cmd run dev`.
 - [Open-Meteo forecast](https://open-meteo.com/en/docs): current model estimates (not station observations) and daily forecasts. Dates and weather times are local to India. Retrieval times are shown separately. A city point is not a regional average.
 - [Open-Meteo historical archive](https://open-meteo.com/en/docs/historical-weather-api): ERA5 reanalysis (a model reconstruction). The app adds daily precipitation for June 1–September 30 in each of two completed years, requiring all 122 consecutive dates and values in millimetres. It waits until October 10 before selecting the latest summer. The difference is not a departure from a climate normal or proof of an El Niño effect.
 
-**Regional indicators:** apply each rule separately to the first forecast day. Daily high below 35 °C = low, 35 to below 40 = moderate, 40 or above = high. Daily precipitation below 25 mm = low, 25 to below 65 = moderate, 65 or above = high. Missing inputs are not rated. These project thresholds do not account for drainage, humidity exposure, local vulnerability or soil moisture. For warnings consult [IMD](https://mausam.imd.gov.in/).
+**City-point ratings:** apply each rule to the individual forecast city point, not a region, for the first forecast day. Heat thresholds are based on daily high; rainfall thresholds on daily total. These project screening heuristics are not official IMD warnings, rainfall ratings are not flood-risk predictions, and ENSO is not used to calculate these ratings. Missing inputs are not rated. For warnings consult [IMD](https://mausam.imd.gov.in/).
 
 ## How it works
 `src/climate.js` fetches and validates data, caches simultaneous requests and calculates indicators. `src/monitor.js` binds them to the existing section layout and city selector. Weather and archive requests go directly from the browser to Open-Meteo. NOAA does not supply browser CORS headers: Vite forwards only `/feeds/oni` and `/feeds/advisory` to their fixed NOAA resources in dev and preview. If deploying the build to a static host, configure these same two rewrites to remote resources; uploading `dist` alone is insufficient for NOAA.
