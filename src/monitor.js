@@ -14,6 +14,23 @@ const line = (element, text, className = '') => {
   return paragraph;
 };
 
+function weatherIcon(name) {
+  const paths = {
+    rain:['M12 3.25 6.1 10.4a7.3 7.3 0 1 0 11.8 0L12 3.25Z'],
+    temperature:['M14 14.76V5a3 3 0 0 0-6 0v9.76a5 5 0 1 0 6 0Z', 'M11 12V6'],
+  };
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', `ui-icon ui-icon--${name}`);
+  svg.setAttribute('aria-hidden', 'true');
+  for (const pathData of paths[name] || []) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathData);
+    svg.append(path);
+  }
+  return svg;
+}
+
 function loadMapCityWeather() {
   const cityNames = Object.keys(cities);
   return Promise.allSettled(cityNames.map(cityWeather))
@@ -338,14 +355,15 @@ function renderForecast(days, city, currentDate, error = '', stale = false) {
     date.textContent = day.date === currentDate ? `Today · ${forecastDate(day.date)}` : forecastDate(day.date);
     const tempLabel = document.createElement('span');
     tempLabel.className = 'forecast-label';
-    tempLabel.textContent = 'Daily high';
+    tempLabel.append(weatherIcon('temperature'), document.createTextNode('Daily high'));
     const temperature = document.createElement('strong');
     temperature.className = 'forecast-temperature';
     temperature.textContent = unit(day.maxC, '°C');
     const rainHeading = document.createElement('div');
     rainHeading.className = 'rain-heading';
     const rainLabel = document.createElement('span');
-    rainLabel.textContent = 'Rainfall';
+    rainLabel.className = 'rain-label';
+    rainLabel.append(weatherIcon('rain'), document.createTextNode('Rainfall'));
     const rainfall = document.createElement('strong');
     rainfall.textContent = unit(day.rainMm, 'mm');
     rainHeading.append(rainLabel, rainfall);

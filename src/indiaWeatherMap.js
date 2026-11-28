@@ -17,9 +17,9 @@ const LABEL_OFFSETS = {
   Jaipur:[10,10],
 };
 const TEMP_STOPS = [
-  {value:15, color:[99,151,166]},
-  {value:25, color:[185,166,124]},
-  {value:35, color:[190,134,91]},
+  {value:15, color:[34,95,173]},
+  {value:25, color:[36,91,76]},
+  {value:35, color:[217,154,50]},
 ];
 const SVG_NS = 'http://www.w3.org/2000/svg';
 

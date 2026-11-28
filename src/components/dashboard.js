@@ -1,5 +1,21 @@
 import {INDIA_OUTLINE_PATH} from '../indiaWeatherMap.js';
 
+const ICON_PATHS = {
+  calendar:'<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M8 3v4m8-4v4M3.5 10h17"/>',
+  rain:'<path d="M12 3.25 6.1 10.4a7.3 7.3 0 1 0 11.8 0L12 3.25Z"/>',
+  temperature:'<path d="M14 14.76V5a3 3 0 0 0-6 0v9.76a5 5 0 1 0 6 0Z"/><path d="M11 12V6"/>',
+  wind:'<path d="M3 8h12a3 3 0 1 0-3-3M2 12h17a3 3 0 1 1-3 3M5 16h6"/>',
+  leaf:'<path d="M20 4C10 4 5 8 5 14a6 6 0 0 0 6 6c6 0 9-6 9-16Z"/><path d="M4 21c3-5 7-8 12-11"/>',
+  pin:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  wave:'<path d="M2 8c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 13c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 18c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2"/>',
+  chart:'<path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+};
+
+function icon(name) {
+  return `<svg class="ui-icon ui-icon--${name}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name]}</svg>`;
+}
+
 export function renderDashboard() {
   return `
     <main id="dashboard" class="site-main">
@@ -38,9 +54,9 @@ export function renderDashboard() {
             <p id="hero-condition" class="glass-condition">Waiting for current conditions…</p>
             <div class="glass-rule"></div>
             <div class="glass-details">
-              <p><span>Humidity</span><strong id="hero-humidity">—</strong></p>
-              <p><span>Wind</span><strong id="hero-wind">—</strong></p>
-              <p><span id="hero-rain-label">Rain in recent interval</span><strong id="hero-rain">—</strong></p>
+              <p><span class="glass-detail-label">${icon('rain')}<span>Humidity</span></span><strong id="hero-humidity">—</strong></p>
+              <p><span class="glass-detail-label">${icon('wind')}<span>Wind</span></span><strong id="hero-wind">—</strong></p>
+              <p><span class="glass-detail-label">${icon('rain')}<span id="hero-rain-label">Rain in recent interval</span></span><strong id="hero-rain">—</strong></p>
             </div>
             <p id="asof" class="glass-updated">Local estimate · loading update time</p>
           </div>
@@ -50,7 +66,7 @@ export function renderDashboard() {
 
       <section id="monsoon-monitor" class="content-section forecast-section" aria-labelledby="forecast-title">
         <div class="section-heading">
-          <div><p class="eyebrow eyebrow-dark">UPCOMING FORECAST</p><h2 id="forecast-title">Your upcoming weather</h2></div>
+          <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-icon">${icon('calendar')}</span>UPCOMING FORECAST</p><h2 id="forecast-title">Your upcoming weather</h2></div>
           <p>Daily high temperatures and total rainfall from the local forecast.</p>
         </div>
         <p id="forecast-status" class="section-status" aria-live="polite">Loading daily forecast…</p>
@@ -58,11 +74,11 @@ export function renderDashboard() {
         <p id="forecast-chart-status" class="forecast-chart-status" role="status" aria-live="polite">Loading daily forecast charts…</p>
         <div class="forecast-chart-grid" aria-label="Daily forecast charts">
           <figure class="forecast-chart">
-            <figcaption><h3>Daily rainfall <span>(mm)</span></h3><p>Forecast total each day</p></figcaption>
+            <figcaption><h3>${icon('rain')}Daily rainfall <span>(mm)</span></h3><p>Forecast total each day</p></figcaption>
             <div id="forecast-rain-chart" class="forecast-chart-plot"><p class="forecast-chart-empty">Loading rainfall chart…</p></div>
           </figure>
           <figure class="forecast-chart">
-            <figcaption><h3>Maximum temperature <span>(°C)</span></h3><p>Daily forecast high</p></figcaption>
+            <figcaption><h3>${icon('temperature')}Maximum temperature <span>(°C)</span></h3><p>Daily forecast high</p></figcaption>
             <div id="forecast-temperature-chart" class="forecast-chart-plot"><p class="forecast-chart-empty">Loading temperature chart…</p></div>
           </figure>
         </div>
@@ -77,7 +93,7 @@ export function renderDashboard() {
 
       <section id="india-weather-map" class="content-section weather-map-section" aria-labelledby="india-weather-map-title">
         <div class="section-heading">
-          <div><p class="eyebrow eyebrow-dark">LIVE CITY CONDITIONS</p><h2 id="india-weather-map-title">Weather across India</h2></div>
+          <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-icon">${icon('pin')}</span>LIVE CITY CONDITIONS</p><h2 id="india-weather-map-title">Weather across India</h2></div>
           <p>Current modelled temperatures and recent precipitation for city points, not the daily forecast.</p>
         </div>
         <div class="weather-map-shell">
@@ -105,7 +121,7 @@ export function renderDashboard() {
 
       <section id="monsoon-window" class="content-section monsoon-window-section" aria-labelledby="monsoon-window-title">
         <div class="section-heading">
-          <div><p class="eyebrow eyebrow-dark">FORECAST · PROJECT INTERPRETATION</p><h2 id="monsoon-window-title">Monsoon Window</h2></div>
+          <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-icon">${icon('calendar')}</span>FORECAST · PROJECT INTERPRETATION</p><h2 id="monsoon-window-title">Monsoon Window</h2></div>
           <p>See how rain, dry spells and heat signals line up over the days ahead.</p>
         </div>
         <p id="monsoon-window-status" class="mw-status" role="status" aria-live="polite">Loading the selected city forecast…</p>
@@ -142,7 +158,7 @@ export function renderDashboard() {
 
       <section id="india-risk-map" class="content-section meaning-section" aria-labelledby="meaning-title">
         <div class="section-heading">
-          <div><p class="eyebrow eyebrow-dark">A PRACTICAL READ ON THE FORECAST</p><h2 id="meaning-title">What this means for you</h2></div>
+          <div><p class="eyebrow eyebrow-dark"><span class="eyebrow-icon">${icon('leaf')}</span>A PRACTICAL READ ON THE FORECAST</p><h2 id="meaning-title">What this means for you</h2></div>
           <p>Simple context from the forecast for your selected city.</p>
         </div>
         <div class="meaning-grid">
@@ -164,8 +180,8 @@ export function renderDashboard() {
 
       <section id="el-nino-tracker" class="content-section climate-section" aria-labelledby="climate-title">
         <div class="section-heading climate-heading">
-          <div><p class="eyebrow eyebrow-light">THE BIGGER PICTURE</p><h2 id="climate-title">India’s monsoon & climate outlook</h2></div>
-          <span class="climate-tag">PACIFIC → MONSOON</span>
+          <div><p class="eyebrow eyebrow-light"><span class="eyebrow-icon">${icon('wave')}</span>THE BIGGER PICTURE</p><h2 id="climate-title">India’s monsoon & climate outlook</h2></div>
+          <span class="climate-tag">${icon('wave')}PACIFIC → MONSOON</span>
         </div>
         <div class="climate-grid">
           <div class="climate-explainer">
@@ -175,21 +191,22 @@ export function renderDashboard() {
           </div>
           <div class="climate-art" aria-hidden="true">
             <div class="climate-sun"></div><div class="climate-rain rain-one"></div><div class="climate-rain rain-two"></div>
-            <svg viewBox="0 0 380 250"><path d="M0 165c63-18 83 11 133-2s62-20 112-2 87 18 135-3v92H0Z" fill="#d3dd9f"/><path d="M0 199c54-21 91-2 141-13s82 2 120 18 79 15 119-5v51H0Z" fill="#879d61"/><path d="M190 248c-6-44 12-82 40-114m-39 99c-29-39-55-53-88-59m96 40c28-31 55-38 83-40" fill="none" stroke="#315b45" stroke-width="8" stroke-linecap="round"/><path d="M169 202c-8-31 6-50 26-61 20 15 26 37 12 63m14-4c-2-29 12-48 34-52 15 21 13 43-7 60m-56-1c-22-20-45-24-65-12 3 25 21 39 52 38" fill="#6c8c59"/></svg>
+            <svg viewBox="0 0 380 250"><path d="M0 165c63-18 83 11 133-2s62-20 112-2 87 18 135-3v92H0Z" fill="#7886a8"/><path d="M0 199c54-21 91-2 141-13s82 2 120 18 79 15 119-5v51H0Z" fill="#52698f"/><path d="M190 248c-6-44 12-82 40-114m-39 99c-29-39-55-53-88-59m96 40c28-31 55-38 83-40" fill="none" stroke="#d4b0ef" stroke-width="8" stroke-linecap="round"/><path d="M169 202c-8-31 6-50 26-61 20 15 26 37 12 63m14-4c-2-29 12-48 34-52 15 21 13 43-7 60m-56-1c-22-20-45-24-65-12 3 25 21 39 52 38" fill="#9d8ac2"/></svg>
           </div>
         </div>
-        <details class="history-disclosure climate-disclosure">
-          <summary>Explore NOAA seasonal readings and past rainfall</summary>
-          <div class="history-grid">
-            <section id="historical-analysis" class="history-block"><h3>How the Pacific reading has changed</h3><div id="historical-analysis-data" class="history-content" aria-live="polite">Loading seasonal history…</div></section>
-            <section class="history-block"><h3>El Niño and La Niña tracker</h3><div id="el-nino-tracker-data" class="history-content" aria-live="polite">Loading seasonal readings…</div></section>
-          </div>
-        </details>
         <div id="bulletin" class="sr-only">Checking official advisory…</div>
       </section>
 
+      <details class="history-disclosure climate-disclosure">
+        <summary>${icon('chart')}Explore NOAA seasonal readings and past rainfall</summary>
+        <div class="history-grid">
+          <section id="historical-analysis" class="history-block"><h3>${icon('chart')}How the Pacific reading has changed</h3><div id="historical-analysis-data" class="history-content" aria-live="polite">Loading seasonal history…</div></section>
+          <section class="history-block"><h3>${icon('wave')}El Niño and La Niña tracker</h3><div id="el-nino-tracker-data" class="history-content" aria-live="polite">Loading seasonal readings…</div></section>
+        </div>
+      </details>
+
       <footer id="knowledge-centre" class="trust-section">
-        <div class="trust-intro"><p class="eyebrow eyebrow-dark">OPEN DATA · CLEAR SOURCES</p><h2>Know where the numbers come from.</h2><p>Forecasts, climate observations and historical reconstructions are different kinds of information. We keep them clearly labelled.</p></div>
+        <div class="trust-intro"><p class="eyebrow eyebrow-dark"><span class="eyebrow-icon">${icon('info')}</span>OPEN DATA · CLEAR SOURCES</p><h2>Know where the numbers come from.</h2><p>Forecasts, climate observations and historical reconstructions are different kinds of information. We keep them clearly labelled.</p></div>
         <div class="source-grid">
           <div class="source-item"><span class="source-mark source-noaa">N</span><div><h3><a href="https://www.cpc.ncep.noaa.gov/data/indices/oni.ascii.txt" target="_blank" rel="noreferrer">NOAA</a></h3><p>Pacific Ocean temperature records and official ENSO advisories.</p></div></div>
           <div class="source-item"><span class="source-mark source-weather">↗</span><div><h3><a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">Open-Meteo</a></h3><p>Modelled current conditions and forecasts for the selected city.</p></div></div>
