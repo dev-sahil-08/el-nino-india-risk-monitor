@@ -1,6 +1,7 @@
 import {cities, dashboard, enso, advisory, summerRain, lastSummer} from './climate.js';
 import {analyzeMonsoonWindow} from './monsoonWindow.js';
 import {interpretMonsoonWindow} from './monsoonIntelligence.js';
+import {renderForecastCharts as renderDailyForecastCharts} from './forecastCharts.js';
 
 const $ = id => document.getElementById(id);
 const unit = (value, label) => Number.isFinite(value) ? `${value} ${label}` : 'Unavailable';
@@ -289,9 +290,14 @@ function renderMonsoonWindow(weather, error = '') {
   timeline.dataset.analysisStatus = result.status;
 }
 
-function renderForecast(days, city, currentDate) {
+function renderForecast(days, city, currentDate, error = '') {
   const list = $('forecast-days');
   const status = $('forecast-status');
+  renderDailyForecastCharts({
+    rainfall:$('forecast-rain-chart'),
+    temperature:$('forecast-temperature-chart'),
+    status:$('forecast-chart-status'),
+  }, days, city, currentDate, error);
   list.replaceChildren();
   const upcoming = Array.isArray(days) ? days.filter(day => !currentDate || day.date >= currentDate) : [];
   if (!upcoming.length) {
@@ -450,7 +456,10 @@ export function connect() {
     $('hero-wind').textContent = '—';
     $('hero-rain').textContent = '—';
     $('asof').textContent = 'Local estimate · loading update time';
-    $('forecast-status').textContent = 'Loading the three-day forecast…';
+    $('forecast-status').textContent = 'Loading daily forecast…';
+    $('forecast-chart-status').textContent = 'Loading daily forecast charts…';
+    $('forecast-rain-chart').textContent = 'Loading rainfall chart…';
+    $('forecast-temperature-chart').textContent = 'Loading temperature chart…';
     $('monsoon-window-status').textContent = `Loading ${selected} forecast…`;
     $('monsoon-window-city').textContent = `${selected} · upcoming forecast`;
     $('monsoon-window-timeline').replaceChildren();
@@ -473,7 +482,7 @@ export function connect() {
     $('archive').textContent = 'Loading historical rainfall…';
 
     await Promise.all([
-      show(dashboard(selected), [status, $('hero-condition'), $('forecast-status'), $('farmer-insights'), $('life-insights'), $('risk-summary'), $('monsoon-window-status'), $('monsoon-window-timeline'), $('monsoon-window-detail'), $('monsoon-window-patterns'), $('monsoon-window-meaning')], data => {
+      show(dashboard(selected), [status, $('hero-condition'), $('forecast-status'), $('forecast-chart-status'), $('forecast-rain-chart'), $('forecast-temperature-chart'), $('farmer-insights'), $('life-insights'), $('risk-summary'), $('monsoon-window-status'), $('monsoon-window-timeline'), $('monsoon-window-detail'), $('monsoon-window-patterns'), $('monsoon-window-meaning')], data => {
         const weather = data.weather;
         if (!weather) {
           const error = data.errors.weather || 'Weather data could not be retrieved.';
@@ -481,7 +490,7 @@ export function connect() {
           $('risk-summary').textContent = 'First-day screening unavailable because the city forecast is unavailable.';
           $('hero-condition').textContent = 'Current conditions unavailable';
           $('asof').textContent = 'No local estimate is available right now.';
-          renderForecast(null, selected);
+          renderForecast(null, selected, null, error);
           renderAdvice(null, error);
           renderMonsoonWindow(null, error);
           return;

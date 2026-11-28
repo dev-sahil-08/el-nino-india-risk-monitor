@@ -53,6 +53,17 @@ export function renderDashboard() {
         </div>
         <p id="forecast-status" class="section-status" aria-live="polite">Loading daily forecast…</p>
         <div id="forecast-days" class="forecast-list" aria-live="polite"></div>
+        <p id="forecast-chart-status" class="forecast-chart-status" role="status" aria-live="polite">Loading daily forecast charts…</p>
+        <div class="forecast-chart-grid" aria-label="Daily forecast charts">
+          <figure class="forecast-chart">
+            <figcaption><h3>Daily rainfall <span>(mm)</span></h3><p>Forecast total each day</p></figcaption>
+            <div id="forecast-rain-chart" class="forecast-chart-plot"><p class="forecast-chart-empty">Loading rainfall chart…</p></div>
+          </figure>
+          <figure class="forecast-chart">
+            <figcaption><h3>Maximum temperature <span>(°C)</span></h3><p>Daily forecast high</p></figcaption>
+            <div id="forecast-temperature-chart" class="forecast-chart-plot"><p class="forecast-chart-empty">Loading temperature chart…</p></div>
+          </figure>
+        </div>
         <p class="forecast-note">Rainfall bars compare the forecast days shown here. Forecasts can change; these amounts are not flood predictions.</p>
         <p id="risk-summary" class="risk-context" aria-live="polite">First-day screening will appear when forecast data is available.</p>
         <div id="monsoon-monitor-data" class="sr-only"></div>
